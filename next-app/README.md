@@ -1,0 +1,52 @@
+# Dhaka English Lab - Next.js + Supabase
+
+This project is the backend-connected version of your English learning website, built with:
+
+- Next.js App Router
+- Supabase Postgres
+- API Route Handlers for content CRUD
+
+## Project Routes
+
+- `/` - Public homepage (database-driven content)
+- `/admin` - Admin dashboard for editing core homepage content
+- `/api/content` - GET/PUT API for site content storage
+
+## Setup
+
+1. Copy environment file:
+
+```bash
+cp .env.example .env.local
+```
+
+2. Add your Supabase keys in `.env.local`:
+
+```env
+SUPABASE_URL=...
+SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+```
+
+3. Run SQL schema in Supabase SQL Editor:
+
+- `supabase/schema.sql`
+
+4. Start development server:
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+## Backend Design
+
+- `site_content` table stores the whole website content as `jsonb`.
+- `src/app/api/content/route.ts` handles read/write operations.
+- `src/lib/content-repository.ts` provides server data access with fallback defaults.
+
+## Notes
+
+- If Supabase env vars are missing, the homepage falls back to default content so UI still works.
+- Admin dashboard saves directly to Supabase through the API route.

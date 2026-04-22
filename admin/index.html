@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard | Dhaka English Lab</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png" />
+    <link rel="stylesheet" href="admin.css" />
+    <script defer src="../site-data.js"></script>
+    <script defer src="admin.js"></script>
+  </head>
+  <body class="dashboard-body">
+    <div class="dashboard-layout">
+      <aside class="dashboard-sidebar" id="dashboardSidebar">
+        <a href="../index.html" class="brand">
+          <img src="../assets/logo.png" alt="Dhaka English Lab logo" />
+          <div>
+            <strong>Dhaka English Lab</strong>
+            <p>Admin Panel</p>
+          </div>
+        </a>
+
+        <p class="menu-title">MENU</p>
+        <nav class="side-menu">
+          <a href="#overview" class="active">Dashboard</a>
+          <a href="#contentManager">Content Manager</a>
+          <a href="#heroSection">Hero & Branding</a>
+          <a href="#collectionsSection">Collections</a>
+          <a href="#footerSection">Footer & Contact</a>
+        </nav>
+
+        <div class="sidebar-help">
+          <h4>Quick Tips</h4>
+          <ul>
+            <li>Edit all fields as needed</li>
+            <li>Use one item per line in list fields</li>
+            <li>Click Save and refresh the website</li>
+          </ul>
+        </div>
+      </aside>
+
+      <main class="dashboard-main">
+        <header class="dashboard-topbar">
+          <button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle sidebar">
+            ☰
+          </button>
+          <div class="search-wrap">
+            <input type="search" placeholder="Search setting..." />
+          </div>
+          <div class="topbar-actions">
+            <a href="../index.html" class="btn secondary">View Website</a>
+            <button id="resetBtn" class="btn danger" type="button">Reset Default</button>
+          </div>
+        </header>
+
+        <section class="overview" id="overview">
+          <div class="title-row">
+            <div>
+              <h1>Website Dashboard</h1>
+              <p>Manage website content, section data, and SEO settings.</p>
+            </div>
+            <div class="status-pill">Live Editing</div>
+          </div>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <p>Total Skills</p>
+              <h3 id="statCategories">0</h3>
+            </article>
+            <article class="stat-card">
+              <p>Featured Lessons</p>
+              <h3 id="statLessons">0</h3>
+            </article>
+            <article class="stat-card">
+              <p>Blog Posts</p>
+              <h3 id="statBlogs">0</h3>
+            </article>
+            <article class="stat-card">
+              <p>FAQ Entries</p>
+              <h3 id="statFaq">0</h3>
+            </article>
+          </div>
+
+          <div class="analytics-grid">
+            <article class="panel">
+              <h3>Content Health</h3>
+              <p class="panel-sub">Sections with active content</p>
+              <div class="progress-wrap">
+                <div class="progress-bar">
+                  <span id="healthProgress"></span>
+                </div>
+                <strong id="healthLabel">0%</strong>
+              </div>
+            </article>
+            <article class="panel">
+              <h3>Recent Save Status</h3>
+              <p class="panel-sub">Last dashboard activity</p>
+              <p id="lastSavedText">No recent save</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="content-manager" id="contentManager">
+          <form id="adminForm" class="form-stack">
+            <div class="panel" id="heroSection">
+              <h3>Branding & SEO</h3>
+              <div class="grid two">
+                <label>Site Name <input id="siteName" type="text" /></label>
+                <label>Logo Text <input id="logoText" type="text" /></label>
+                <label>Page Title <input id="pageTitle" type="text" /></label>
+                <label>WhatsApp Number <input id="whatsappNumber" type="text" /></label>
+              </div>
+              <label>Meta Description <textarea id="metaDescription" rows="3"></textarea></label>
+            </div>
+
+            <div class="panel">
+              <h3>Hero Section</h3>
+              <div class="grid two">
+                <label>Eyebrow <input id="heroEyebrowInput" type="text" /></label>
+                <label>Hero Title <input id="heroTitleInput" type="text" /></label>
+                <label>Primary CTA Text <input id="heroCtaPrimaryLabel" type="text" /></label>
+                <label>Primary CTA Link <input id="heroCtaPrimaryHref" type="text" /></label>
+                <label>Secondary CTA Text <input id="heroCtaSecondaryLabel" type="text" /></label>
+                <label>Secondary CTA Link <input id="heroCtaSecondaryHref" type="text" /></label>
+                <label>Focus Title <input id="heroFocusTitleInput" type="text" /></label>
+                <label>Focus Link Text <input id="heroFocusLinkLabel" type="text" /></label>
+                <label>Focus Link URL <input id="heroFocusLinkHref" type="text" /></label>
+              </div>
+              <label>Hero Subtitle <textarea id="heroSubtitleInput" rows="3"></textarea></label>
+              <label
+                >Hero Badges (one per line)
+                <textarea id="heroBadgesInput" rows="4" placeholder="Beginner to Intermediate&#10;Weekly IELTS Guidance"></textarea>
+              </label>
+              <label
+                >Hero Focus Items (one per line)
+                <textarea id="heroFocusItemsInput" rows="4" placeholder="Band 7 speaking strategies&#10;Task 2 writing structure"></textarea>
+              </label>
+            </div>
+
+            <div class="panel" id="collectionsSection">
+              <h3>Homepage Collections</h3>
+              <label
+                >Core skills (one per line; no need to add separate “Reading Test” if “Reading” is listed)
+                <textarea id="skillTracksInput" rows="6" placeholder="Reading&#10;Listening&#10;Writing&#10;Speaking"></textarea>
+              </label>
+              <label
+                >Featured Lessons (Title | Description | Image URL | Link)
+                <textarea id="lessonsInput" rows="8" placeholder="IELTS Speaking Part 2 | Improve speaking score | https://image-url.com | #"></textarea>
+              </label>
+              <label
+                >Why Choose (Title | Description)
+                <textarea id="whyChooseInput" rows="6" placeholder="Easy Lessons | Clear, short lessons without confusion."></textarea>
+              </label>
+              <label
+                >Testimonials (Quote | Name)
+                <textarea id="testimonialsInput" rows="6" placeholder="I improved a lot with these lessons. | Rahim, IELTS Candidate"></textarea>
+              </label>
+              <label
+                >Blogs (Title | Excerpt | Link)
+                <textarea id="blogsInput" rows="6" placeholder="10 Daily Habits to Improve Spoken English | Build fluency every day... | #"></textarea>
+              </label>
+              <label
+                >FAQ (Question | Answer)
+                <textarea id="faqInput" rows="6" placeholder="Do I need high English level? | No, beginner friendly lessons are included."></textarea>
+              </label>
+            </div>
+
+            <div class="panel" id="footerSection">
+              <h3>Newsletter, Contact, Footer</h3>
+              <div class="grid two">
+                <label>Newsletter Title <input id="newsletterTitleInput" type="text" /></label>
+                <label>Newsletter Button <input id="newsletterButtonInput" type="text" /></label>
+              </div>
+              <label>Newsletter Description <textarea id="newsletterDescriptionInput" rows="3"></textarea></label>
+
+              <div class="grid two">
+                <label>Contact Title <input id="contactTitleInput" type="text" /></label>
+                <label>Contact Email <input id="contactEmailInput" type="text" /></label>
+                <label>Contact Phone <input id="contactPhoneInput" type="text" /></label>
+                <label>Contact Location <input id="contactLocationInput" type="text" /></label>
+              </div>
+              <label>Contact Description <textarea id="contactDescriptionInput" rows="3"></textarea></label>
+
+              <div class="grid two">
+                <label>Footer Brand Name <input id="footerBrandNameInput" type="text" /></label>
+                <label>Footer About <input id="footerAboutInput" type="text" /></label>
+              </div>
+              <label
+                >Footer Quick Links (Label | URL)
+                <textarea id="footerQuickLinksInput" rows="4" placeholder="About | #why-us&#10;Contact | #contact"></textarea>
+              </label>
+              <label
+                >Footer Social Links (Label | URL)
+                <textarea id="footerSocialLinksInput" rows="4" placeholder="Facebook | #&#10;YouTube | #"></textarea>
+              </label>
+            </div>
+
+            <div class="actions">
+              <button class="btn primary" type="submit">Save Changes</button>
+              <button class="btn secondary" id="formatJsonBtn" type="button">Clean List Format</button>
+              <span id="statusText" aria-live="polite"></span>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

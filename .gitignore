@@ -1,0 +1,29 @@
+# Dependencies & builds
+**/node_modules/
+**/.next/
+**/out/
+**/dist/
+**/.vercel/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# Next / TS
+*.tsbuildinfo
+next-app/next-env.d.ts
+
+# Vercel
+.vercel
