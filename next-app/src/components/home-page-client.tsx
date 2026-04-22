@@ -92,7 +92,7 @@ export default function HomePageClient({ content }: Props) {
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setIntroSplash("off");
+      window.setTimeout(() => setIntroSplash("off"), 0);
       return;
     }
     const leave = window.setTimeout(() => setIntroSplash("leave"), 1580);
