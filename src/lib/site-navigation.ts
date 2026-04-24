@@ -7,7 +7,6 @@ export type HeaderLinkItem = {
 
 const CORE_LINKS: HeaderLinkItem[] = [
   { label: "Home", href: "/" },
-  { label: "Live Courses", href: "/#live-courses" },
   { label: "Course", href: "/#lessons" },
   { label: "Contact", href: "/#contact" },
   { label: "Admission", href: "/admission" },
@@ -20,15 +19,10 @@ export function getHeaderLinks(options?: {
   if (options?.studentLoggedIn) {
     return [
       { label: "Home", href: "/" },
-      { label: "Live Courses", href: "/#live-courses" },
       { label: "Dashboard", href: "/student" },
       { label: "Logout", href: "#", isLogout: true },
     ];
   }
 
-  const withReading: HeaderLinkItem[] = options?.includeReading
-    ? [CORE_LINKS[0], { label: "Reading", href: "/reading" }, ...CORE_LINKS.slice(1)]
-    : [...CORE_LINKS];
-
-  return [...withReading, { label: "Student", href: "/student/login" }];
+  return [...CORE_LINKS, { label: "Student Login", href: "/student/login" }];
 }

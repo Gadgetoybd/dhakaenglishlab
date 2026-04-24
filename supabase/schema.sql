@@ -49,6 +49,13 @@ create table if not exists public.student_users (
   last_login_at timestamptz
 );
 
+create table if not exists public.newsletter_subscriptions (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  email text not null unique
+);
+
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -80,6 +87,12 @@ execute function public.set_updated_at();
 drop trigger if exists trg_live_courses_updated_at on public.live_courses;
 create trigger trg_live_courses_updated_at
 before update on public.live_courses
+for each row
+execute function public.set_updated_at();
+
+drop trigger if exists trg_newsletter_subscriptions_updated_at on public.newsletter_subscriptions;
+create trigger trg_newsletter_subscriptions_updated_at
+before update on public.newsletter_subscriptions
 for each row
 execute function public.set_updated_at();
 

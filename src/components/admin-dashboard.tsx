@@ -8,6 +8,7 @@ import type {
   AdmissionApplication,
   AdmissionStatus,
   LiveCourse,
+  NewsletterSubscriptionRecord,
   SiteContent,
   StudentRegistrationRecord,
 } from "@/lib/types";
@@ -19,7 +20,6 @@ type AdminDashboardProps = {
 type AdminView =
   | "dashboard"
   | "courses"
-  | "smtp"
   | "admissions"
   | "student_registrations"
   | "live_courses";
@@ -51,6 +51,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
   const [studentRegistrationStatus, setStudentRegistrationStatus] = useState(
     "Loading student registrations..."
   );
+  const [newsletterStatus, setNewsletterStatus] = useState("Loading newsletter subscribers...");
   const [pdfStatus, setPdfStatus] = useState("");
   const [smtpTestEmail, setSmtpTestEmail] = useState("");
   const [smtpTestStatus, setSmtpTestStatus] = useState("");
@@ -58,6 +59,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [admissions, setAdmissions] = useState<AdmissionApplication[]>([]);
   const [studentRegistrations, setStudentRegistrations] = useState<StudentRegistrationRecord[]>([]);
+  const [newsletterSubscriptions, setNewsletterSubscriptions] = useState<NewsletterSubscriptionRecord[]>([]);
   const [busyAdmissionId, setBusyAdmissionId] = useState<number | null>(null);
   const [busyStudentDeleteId, setBusyStudentDeleteId] = useState<number | null>(null);
   const [liveCourses, setLiveCourses] = useState<LiveCourse[]>([]);
@@ -205,10 +207,31 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
     }
   };
 
+  const loadNewsletterSubscriptions = async () => {
+    try {
+      const res = await fetch("/api/admin/newsletter", { method: "GET" });
+      const data = (await res.json()) as {
+        ok: boolean;
+        subscriptions?: NewsletterSubscriptionRecord[];
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.subscriptions) {
+        throw new Error(data.error || "Failed to load newsletter subscribers.");
+      }
+      setNewsletterSubscriptions(data.subscriptions);
+      setNewsletterStatus(`Loaded ${data.subscriptions.length} newsletter subscriber(s).`);
+    } catch (error) {
+      setNewsletterStatus(
+        error instanceof Error ? error.message : "Failed to load newsletter subscribers."
+      );
+    }
+  };
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadAdmissions();
       void loadStudentRegistrations();
+      void loadNewsletterSubscriptions();
       void loadLiveCourses();
     }, 0);
     return () => window.clearTimeout(timer);
@@ -219,7 +242,6 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
     const validViews: AdminView[] = [
       "dashboard",
       "courses",
-      "smtp",
       "admissions",
       "student_registrations",
       "live_courses",
@@ -645,6 +667,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
             <div className="mt-3 space-y-2 text-sm">
               <p>Skill Cards: {stats.tracks}</p>
               <p>Registered students: {studentRegistrations.length}</p>
+              <p>Newsletter emails: {newsletterSubscriptions.length}</p>
               <p>Live courses: {liveCourses.length}</p>
               <p>Admissions: {admissionStats.total}</p>
               <p>Pending: {admissionStats.pending}</p>
@@ -1365,130 +1388,6 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   </div>
                 )}
 
-                {(activeView === "dashboard" || activeView === "courses") && (
-                <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
-                  <div className="mb-3">
-                    <h2 className="text-lg font-semibold">SMTP Email Setup</h2>
-                    <p className="text-sm text-[#6e7b9a]">
-                      Configure SMTP from dashboard so student welcome mail can be sent without editing env.
-                    </p>
-                  </div>
-
-                  <label className="mb-3 flex items-center gap-2 rounded-xl border border-[#d8e2f5] bg-[#f8fbff] px-3 py-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={form.smtp.enabled}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          smtp: { ...prev.smtp, enabled: event.target.checked },
-                        }))
-                      }
-                    />
-                    Enable SMTP email from dashboard settings
-                  </label>
-
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <label className="grid gap-1 text-sm">
-                      <span>SMTP Host</span>
-                      <input
-                        value={form.smtp.host}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            smtp: { ...prev.smtp, host: event.target.value },
-                          }))
-                        }
-                        className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                        placeholder="smtp.example.com"
-                      />
-                    </label>
-                    <label className="grid gap-1 text-sm">
-                      <span>SMTP Port</span>
-                      <input
-                        value={form.smtp.port}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            smtp: { ...prev.smtp, port: event.target.value },
-                          }))
-                        }
-                        className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                        placeholder="587"
-                      />
-                    </label>
-                    <label className="grid gap-1 text-sm">
-                      <span>SMTP Username</span>
-                      <input
-                        value={form.smtp.user}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            smtp: { ...prev.smtp, user: event.target.value },
-                          }))
-                        }
-                        className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                        placeholder="username"
-                      />
-                    </label>
-                    <label className="grid gap-1 text-sm">
-                      <span>SMTP Password</span>
-                      <input
-                        type="password"
-                        value={form.smtp.pass}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            smtp: { ...prev.smtp, pass: event.target.value },
-                          }))
-                        }
-                        className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                        placeholder="password or app password"
-                      />
-                    </label>
-                  </div>
-
-                  <label className="mt-3 grid gap-1 text-sm">
-                    <span>From Email</span>
-                    <input
-                      value={form.smtp.from}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          smtp: { ...prev.smtp, from: event.target.value },
-                        }))
-                      }
-                      className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                      placeholder="Dhaka English Lab <no-reply@example.com>"
-                    />
-                  </label>
-
-                  <div className="mt-4 rounded-xl border border-[#e3ebfa] bg-[#f8fbff] p-3">
-                    <p className="text-sm font-medium text-[#1f2d57]">SMTP Test</p>
-                    <div className="mt-2 flex flex-wrap items-end gap-2">
-                      <label className="min-w-64 flex-1">
-                        <span className="mb-1 block text-xs text-[#6e7b9a]">Test recipient email</span>
-                        <input
-                          type="email"
-                          value={smtpTestEmail}
-                          onChange={(event) => setSmtpTestEmail(event.target.value)}
-                          className="w-full rounded-xl border border-[#d8e2f5] bg-white px-3 py-2 text-sm"
-                          placeholder="you@example.com"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => void onSendSmtpTestEmail()}
-                        disabled={isTestingSmtp}
-                        className="cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
-                      >
-                        {isTestingSmtp ? "Sending..." : "Send Test Email"}
-                      </button>
-                    </div>
-                    <p className="mt-2 text-sm text-[#6e7b9a]">{smtpTestStatus}</p>
-                  </div>
-                </div>
-                )}
 
                 <div className="flex flex-wrap items-center gap-3">
                   <button
@@ -1502,145 +1401,6 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                 </form>
               )}
 
-              {(activeView === "dashboard" || activeView === "smtp") && (
-                <form onSubmit={onSubmit} className="space-y-4">
-                  {(activeView === "dashboard" || activeView === "smtp") && (
-                    <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
-                      <div className="mb-3">
-                        <h2 className="text-lg font-semibold">SMTP Email Setup</h2>
-                        <p className="text-sm text-[#6e7b9a]">
-                          Configure SMTP from dashboard so student welcome mail can be sent without editing
-                          env.
-                        </p>
-                      </div>
-
-                      <label className="mb-3 flex items-center gap-2 rounded-xl border border-[#d8e2f5] bg-[#f8fbff] px-3 py-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={form.smtp.enabled}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              smtp: { ...prev.smtp, enabled: event.target.checked },
-                            }))
-                          }
-                        />
-                        Enable SMTP email from dashboard settings
-                      </label>
-
-                      <div className="grid gap-3 md:grid-cols-2">
-                        <label className="grid gap-1 text-sm">
-                          <span>SMTP Host</span>
-                          <input
-                            value={form.smtp.host}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                smtp: { ...prev.smtp, host: event.target.value },
-                              }))
-                            }
-                            className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                            placeholder="smtp.example.com"
-                          />
-                        </label>
-                        <label className="grid gap-1 text-sm">
-                          <span>SMTP Port</span>
-                          <input
-                            value={form.smtp.port}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                smtp: { ...prev.smtp, port: event.target.value },
-                              }))
-                            }
-                            className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                            placeholder="587"
-                          />
-                        </label>
-                        <label className="grid gap-1 text-sm">
-                          <span>SMTP Username</span>
-                          <input
-                            value={form.smtp.user}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                smtp: { ...prev.smtp, user: event.target.value },
-                              }))
-                            }
-                            className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                            placeholder="username"
-                          />
-                        </label>
-                        <label className="grid gap-1 text-sm">
-                          <span>SMTP Password</span>
-                          <input
-                            type="password"
-                            value={form.smtp.pass}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                smtp: { ...prev.smtp, pass: event.target.value },
-                              }))
-                            }
-                            className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                            placeholder="password or app password"
-                          />
-                        </label>
-                      </div>
-
-                      <label className="mt-3 grid gap-1 text-sm">
-                        <span>From Email</span>
-                        <input
-                          value={form.smtp.from}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              smtp: { ...prev.smtp, from: event.target.value },
-                            }))
-                          }
-                          className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2"
-                          placeholder="Dhaka English Lab <no-reply@example.com>"
-                        />
-                      </label>
-
-                      <div className="mt-4 rounded-xl border border-[#e3ebfa] bg-[#f8fbff] p-3">
-                        <p className="text-sm font-medium text-[#1f2d57]">SMTP Test</p>
-                        <div className="mt-2 flex flex-wrap items-end gap-2">
-                          <label className="min-w-64 flex-1">
-                            <span className="mb-1 block text-xs text-[#6e7b9a]">Test recipient email</span>
-                            <input
-                              type="email"
-                              value={smtpTestEmail}
-                              onChange={(event) => setSmtpTestEmail(event.target.value)}
-                              className="w-full rounded-xl border border-[#d8e2f5] bg-white px-3 py-2 text-sm"
-                              placeholder="you@example.com"
-                            />
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => void onSendSmtpTestEmail()}
-                            disabled={isTestingSmtp}
-                            className="cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
-                          >
-                            {isTestingSmtp ? "Sending..." : "Send Test Email"}
-                          </button>
-                        </div>
-                        <p className="mt-2 text-sm text-[#6e7b9a]">{smtpTestStatus}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="submit"
-                      className="cursor-pointer rounded-full bg-[#1f2d57] px-5 py-2.5 font-semibold text-white"
-                    >
-                      Save SMTP Settings
-                    </button>
-                    <p className="text-sm text-[#6e7b9a]">{status}</p>
-                  </div>
-                </form>
-              )}
 
               {(activeView === "dashboard" ||
                 activeView === "admissions" ||
@@ -1655,6 +1415,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                         onClick={() => {
                           void loadAdmissions();
                           void loadStudentRegistrations();
+                          void loadNewsletterSubscriptions();
                         }}
                         className="cursor-pointer rounded-full border border-[#d8e2f5] px-4 py-2 text-sm"
                       >
@@ -1777,6 +1538,46 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                                 {busyStudentDeleteId === student.id ? "Deleting..." : "Delete"}
                               </button>
                             </div>
+                          </article>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                  )}
+
+                  {(activeView === "dashboard" || activeView === "student_registrations") && (
+                  <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <h2 className="text-lg font-semibold">Newsletter Subscribers</h2>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-[#eef3ff] px-3 py-1 text-xs font-semibold text-[#1f2d57]">
+                          {newsletterSubscriptions.length} total
+                        </span>
+                        <a
+                          href="/api/admin/newsletter/export"
+                          className="rounded-full border border-[#d8e2f5] bg-white px-3 py-1 text-xs font-semibold text-[#1f2d57]"
+                        >
+                          Export CSV
+                        </a>
+                      </div>
+                    </div>
+                    <p className="mb-4 text-sm text-[#6e7b9a]">{newsletterStatus}</p>
+
+                    <div className="max-h-[320px] space-y-3 overflow-auto pr-1">
+                      {newsletterSubscriptions.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-[#d8e2f5] p-4 text-sm text-[#6e7b9a]">
+                          No newsletter subscribers yet.
+                        </p>
+                      ) : (
+                        newsletterSubscriptions.map((item) => (
+                          <article key={item.id} className="rounded-xl border border-[#e4ecfb] px-3 py-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="font-medium">#{item.id}</p>
+                              <span className="text-xs text-[#6e7b9a]">
+                                Subscribed {new Date(item.created_at).toLocaleString()}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm text-[#334164]">{item.email}</p>
                           </article>
                         ))
                       )}

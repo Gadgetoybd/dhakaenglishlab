@@ -88,6 +88,7 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
   });
 
   const tracks = useMemo(() => skillTracksForDisplay(content.skillTracks || []), [content.skillTracks]);
+  const [newsletterStatus, setNewsletterStatus] = useState("");
 
   useEffect(() => {
     document.body.classList.toggle("dark", isDark);
@@ -157,8 +158,13 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
                 <a href={content.hero.ctaPrimary.href} className="btn btn-primary">
                   {content.hero.ctaPrimary.label}
                 </a>
-                <a href={content.hero.ctaSecondary.href} className="btn btn-secondary">
-                  {content.hero.ctaSecondary.label}
+                <a
+                  href="https://chat.whatsapp.com/JmVEzb8ygkF0ZYUit3tWUS?mode=gi_t"
+                  className="btn btn-secondary btn-free-class"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Join Free Class on WhatsApp
                 </a>
               </div>
               <ul className="hero-badges">
@@ -327,9 +333,33 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
               <div className="newsletter-action">
                 <form
                   className="newsletter-form"
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
-                    alert("Thanks for subscribing! Check your inbox soon.");
+                    const formData = new FormData(e.currentTarget);
+                    const email = String(formData.get("email") || "").trim();
+                    if (!email) {
+                      setNewsletterStatus("Please enter a valid email address.");
+                      return;
+                    }
+
+                    setNewsletterStatus("Submitting...");
+                    try {
+                      const res = await fetch("/api/newsletter", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email }),
+                      });
+                      const data = (await res.json()) as { ok: boolean; error?: string };
+                      if (!res.ok || !data.ok) {
+                        throw new Error(data.error || "Failed to subscribe.");
+                      }
+                      setNewsletterStatus("Thanks for subscribing! Check your inbox soon.");
+                      e.currentTarget.reset();
+                    } catch (error) {
+                      setNewsletterStatus(
+                        error instanceof Error ? error.message : "Failed to subscribe. Please try again."
+                      );
+                    }
                   }}
                 >
                   <label className="visually-hidden" htmlFor="newsletter-email">
@@ -348,6 +378,7 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
                     {content.newsletter.buttonLabel}
                   </button>
                 </form>
+                {newsletterStatus ? <p className="newsletter-status">{newsletterStatus}</p> : null}
               </div>
             </div>
           </div>

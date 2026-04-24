@@ -110,6 +110,12 @@ export type StudentRegistrationRecord = {
   last_login_at: string | null;
 };
 
+export type NewsletterSubscriptionRecord = {
+  id: number;
+  email: string;
+  created_at: string;
+};
+
 export type SmtpSettings = {
   host: string;
   port: string;
