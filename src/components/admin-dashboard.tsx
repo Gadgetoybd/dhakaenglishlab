@@ -1365,7 +1365,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   </div>
                 )}
 
-                {(activeView === "dashboard" || activeView === "smtp") && (
+                {(activeView === "dashboard" || activeView === "courses") && (
                 <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
                   <div className="mb-3">
                     <h2 className="text-lg font-semibold">SMTP Email Setup</h2>
