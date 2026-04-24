@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
 import { saveSiteContent, getSiteContent } from "@/lib/content-repository";
 import type { SiteContent } from "@/lib/types";
 
@@ -17,6 +19,12 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
+    const cookieStore = await cookies();
+    const session = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+    if (!verifyAdminSessionToken(session)) {
+      return Response.json({ ok: false, error: "Unauthorized." }, { status: 401 });
+    }
+
     const body = (await request.json()) as { content?: SiteContent };
     if (!body.content) {
       return Response.json(

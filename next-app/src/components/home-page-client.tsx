@@ -1,12 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import SiteFooter from "@/components/site-footer";
+import SiteHeader from "@/components/site-header";
+import { getHeaderLinks } from "@/lib/site-navigation";
 import { skillTracksForDisplay } from "@/lib/skill-tracks";
-import type { SiteContent } from "@/lib/types";
+import type { LiveCourse, SiteContent } from "@/lib/types";
 
 type Props = {
   content: SiteContent;
+  studentLoggedIn?: boolean;
+  liveCourses: LiveCourse[];
 };
 
 function IconMail(props: { className?: string }) {
@@ -68,40 +73,21 @@ function IconFaqChevron(props: { className?: string }) {
   );
 }
 
-export default function HomePageClient({ content }: Props) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [introSplash, setIntroSplash] = useState<"enter" | "leave" | "off">("enter");
+function formatLiveCoursePrice(bdt: number) {
+  return new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency: "BDT",
+    maximumFractionDigits: 0,
+  }).format(bdt);
+}
+
+export default function HomePageClient({ content, studentLoggedIn = false, liveCourses }: Props) {
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("del-theme") === "dark";
   });
 
   const tracks = useMemo(() => skillTracksForDisplay(content.skillTracks || []), [content.skillTracks]);
-
-  useEffect(() => {
-    if (introSplash === "off") {
-      document.body.style.overflow = "";
-      return;
-    }
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [introSplash]);
-
-  useLayoutEffect(() => {
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.setTimeout(() => setIntroSplash("off"), 0);
-      return;
-    }
-    const leave = window.setTimeout(() => setIntroSplash("leave"), 1580);
-    const off = window.setTimeout(() => setIntroSplash("off"), 2120);
-    return () => {
-      window.clearTimeout(leave);
-      window.clearTimeout(off);
-    };
-  }, []);
 
   useEffect(() => {
     document.body.classList.toggle("dark", isDark);
@@ -129,6 +115,11 @@ export default function HomePageClient({ content }: Props) {
     localStorage.setItem("del-theme", nextDark ? "dark" : "light");
   };
 
+  const onStudentLogout = async () => {
+    await fetch("/api/student/logout", { method: "POST" });
+    window.location.href = "/";
+  };
+
   const handleSearch = (query: string) => {
     const cleanQuery = query.trim().toLowerCase();
     if (!cleanQuery) return;
@@ -146,104 +137,14 @@ export default function HomePageClient({ content }: Props) {
 
   return (
     <>
-      {introSplash !== "off" ? (
-        <div
-          className={`intro-splash${introSplash === "leave" ? " intro-splash--leave" : ""}`}
-          aria-hidden="true"
-        >
-          <div className="intro-splash-glow" />
-          <div className="intro-splash-panel">
-            <Image
-              src="/logo.png"
-              alt=""
-              width={52}
-              height={52}
-              className="intro-splash-logo"
-              priority
-            />
-            <div className="intro-splash-accent" />
-            <p className="intro-splash-brand">
-              {content.branding.siteName.split(/\s+/).filter(Boolean).map((word, i, arr) => (
-                <span
-                  key={`${i}-${word}`}
-                  className="intro-splash-word"
-                  style={{ animationDelay: `${0.05 + i * 0.085}s` }}
-                >
-                  {word}
-                  {i < arr.length - 1 ? "\u00a0" : ""}
-                </span>
-              ))}
-            </p>
-            <p className="intro-splash-tagline">{content.hero.eyebrow}</p>
-          </div>
-        </div>
-      ) : null}
-
-      <header className="header" id="top">
-        <nav className="navbar container">
-          <a href="#top" className="logo" aria-label="Dhaka English Lab home">
-            <Image
-              src="/logo.png"
-              alt="Dhaka English Lab logo"
-              className="logo-mark"
-              width={92}
-              height={92}
-              priority
-            />
-          </a>
-          <button
-            className="menu-toggle"
-            aria-label="Open menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((p) => !p)}
-          >
-            <span />
-            <span />
-            <span />
-          </button>
-
-          <div className={`nav-panel ${menuOpen ? "open" : ""}`}>
-            <ul className="nav-links">
-              <li>
-                <a href="#home" onClick={() => setMenuOpen(false)}>
-                  Home
-                </a>
-              </li>
-              <li>
-                <a href="#lessons" onClick={() => setMenuOpen(false)}>
-                  Course
-                </a>
-              </li>
-              <li>
-                <a href="#contact" onClick={() => setMenuOpen(false)}>
-                  Contact
-                </a>
-              </li>
-              <li>
-                <a href="#admission" onClick={() => setMenuOpen(false)}>
-                  Admission
-                </a>
-              </li>
-            </ul>
-            <div className="nav-actions">
-              <input
-                type="search"
-                className="search-input"
-                placeholder="Search lessons..."
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleSearch((e.target as HTMLInputElement).value);
-                  }
-                }}
-              />
-              <button className="theme-toggle" aria-label="Toggle dark mode" onClick={toggleTheme}>
-                <span className="theme-icon">{isDark ? "☀️" : "🌙"}</span>
-              </button>
-            </div>
-          </div>
-        </nav>
-      </header>
+      <SiteHeader
+        logoHref="/"
+        links={getHeaderLinks({ studentLoggedIn })}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        onSearch={handleSearch}
+        onStudentLogout={studentLoggedIn ? onStudentLogout : undefined}
+      />
 
       <main>
         <section className="hero section" id="home">
@@ -299,9 +200,62 @@ export default function HomePageClient({ content }: Props) {
               {tracks.map((track) => (
                 <article className="card reveal" key={track}>
                   <h3>{track}</h3>
+                  {track.toLowerCase() === "reading" ? (
+                    <a className="skill-track-link" href="/reading">
+                      Open IELTS Reading
+                    </a>
+                  ) : null}
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="section" id="live-courses">
+          <div className="container">
+            <div className="section-head reveal">
+              <p className="eyebrow">Live batches</p>
+              <h2>Live Courses</h2>
+              <p className="subtitle">
+                Join an upcoming live class. Apply with payment from the admission page; our team verifies and
+                confirms your seat.
+              </p>
+            </div>
+            {liveCourses.length === 0 ? (
+              <p className="live-courses-empty reveal">New live courses will appear here when announced.</p>
+            ) : (
+              <div className="live-courses-grid">
+                {liveCourses.map((course) => (
+                  <article className="live-course-card reveal" key={course.id}>
+                    <div className="live-course-card-head">
+                      <h3>{course.title}</h3>
+                      <span className="live-course-price">{formatLiveCoursePrice(course.price_bdt)}</span>
+                    </div>
+                    {course.schedule_summary ? (
+                      <p className="live-course-schedule">{course.schedule_summary}</p>
+                    ) : null}
+                    {course.description ? <p className="live-course-desc">{course.description}</p> : null}
+                    {course.meeting_link ? (
+                      <p className="live-course-meet">
+                        <span className="live-course-meet-label">Class link</span>
+                        <a href={course.meeting_link} target="_blank" rel="noopener noreferrer">
+                          Open meeting link
+                        </a>
+                      </p>
+                    ) : null}
+                    <div className="live-course-actions">
+                      {course.accepting_admissions ? (
+                        <a className="btn btn-primary" href={`/admission?liveCourse=${course.id}`}>
+                          Admission &amp; payment
+                        </a>
+                      ) : (
+                        <span className="live-course-closed">Admission closed for this batch</span>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -480,9 +434,25 @@ export default function HomePageClient({ content }: Props) {
                   </a>
                 </li>
               </ul>
+              <div className="contact-help-panel">
+                <p className="contact-help-title">Quick Support</p>
+                <ul className="contact-help-list">
+                  <li>Response time: within 24 hours</li>
+                  <li>Class guidance for IELTS and Spoken English</li>
+                  <li>Admission help and payment verification support</li>
+                </ul>
+                <a
+                  href={`https://wa.me/${content.branding.whatsappNumber}`}
+                  className="btn btn-primary contact-help-whatsapp"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Chat on WhatsApp
+                </a>
+              </div>
             </div>
             <form
-              id="admission"
+              id="contact-form"
               className="contact-form reveal"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -571,44 +541,7 @@ export default function HomePageClient({ content }: Props) {
         </section>
       </main>
 
-      <footer className="footer">
-        <div className="container footer-grid">
-          <div>
-            <h3>{content.footer.brandName}</h3>
-            <p>{content.footer.about}</p>
-          </div>
-          <div>
-            <h4>Quick Links</h4>
-            <ul>
-              {content.footer.quickLinks.map((item) => (
-                <li key={item.label}>
-                  <a href={item.href}>{item.label}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h4>Social</h4>
-            <ul>
-              {content.footer.socialLinks.map((item) => (
-                <li key={item.label}>
-                  <a href={item.href}>{item.label}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </footer>
-
-      <a
-        href={`https://wa.me/${content.branding.whatsappNumber}`}
-        className="whatsapp-btn"
-        aria-label="Chat on WhatsApp"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        WhatsApp
-      </a>
+      <SiteFooter footer={content.footer} whatsappNumber={content.branding.whatsappNumber} />
     </>
   );
 }

@@ -7,7 +7,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     metaDescription:
       "Get simple lessons for IELTS, spoken and written English. Improve grammar, vocabulary, speaking, and writing with practical daily guidance.",
     logoText: "Dhaka English Lab",
-    whatsappNumber: "8801000000000",
+    whatsappNumber: "8801976606160",
   },
   hero: {
     eyebrow: "Practical English Learning Platform",
@@ -151,6 +151,25 @@ export const DEFAULT_CONTENT: SiteContent = {
     email: "hello@dhakaenglishlab.com",
     phone: "+880 1000-000000",
     location: "Dhaka, Bangladesh",
+  },
+  smtp: {
+    host: "",
+    port: "587",
+    user: "",
+    pass: "",
+    from: "",
+    enabled: false,
+  },
+  reading: {
+    pdfUrl: "/reading-tests/cambridge-ielts-18-academic-reading-test-1.pdf",
+    activeTestId: "test-1",
+    tests: [
+      {
+        id: "test-1",
+        title: "Test 1 - Cambridge IELTS 18",
+        pdfUrl: "/reading-tests/cambridge-ielts-18-academic-reading-test-1.pdf",
+      },
+    ],
   },
   footer: {
     brandName: "Dhaka English Lab",

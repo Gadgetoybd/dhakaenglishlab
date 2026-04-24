@@ -4,6 +4,51 @@ create table if not exists public.site_content (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.live_courses (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  title text not null,
+  description text not null default '',
+  schedule_summary text not null default '',
+  price_bdt numeric(10,2) not null default 0 check (price_bdt >= 0),
+  meeting_link text not null default '',
+  sort_order int not null default 0,
+  is_published boolean not null default false,
+  accepting_admissions boolean not null default true
+);
+
+create table if not exists public.admissions (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  student_name text not null,
+  email text not null,
+  phone text not null,
+  course_name text not null,
+  payment_method text not null check (payment_method in ('bkash', 'nagad', 'upay', 'rocket')),
+  sender_number text not null,
+  transaction_id text not null,
+  paid_amount numeric(10,2) not null check (paid_amount > 0),
+  note text not null default '',
+  status text not null default 'payment_submitted' check (
+    status in ('payment_submitted', 'payment_verified', 'admission_confirmed', 'rejected')
+  ),
+  verified_by text,
+  verification_note text,
+  live_course_id bigint references public.live_courses (id) on delete set null
+);
+
+create table if not exists public.student_users (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  full_name text not null,
+  email text not null unique,
+  password_hash text not null,
+  last_login_at timestamptz
+);
+
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -19,3 +64,24 @@ create trigger trg_site_content_updated_at
 before update on public.site_content
 for each row
 execute function public.set_updated_at();
+
+drop trigger if exists trg_admissions_updated_at on public.admissions;
+create trigger trg_admissions_updated_at
+before update on public.admissions
+for each row
+execute function public.set_updated_at();
+
+drop trigger if exists trg_student_users_updated_at on public.student_users;
+create trigger trg_student_users_updated_at
+before update on public.student_users
+for each row
+execute function public.set_updated_at();
+
+drop trigger if exists trg_live_courses_updated_at on public.live_courses;
+create trigger trg_live_courses_updated_at
+before update on public.live_courses
+for each row
+execute function public.set_updated_at();
+
+alter table public.admissions
+  add column if not exists live_course_id bigint references public.live_courses (id) on delete set null;
