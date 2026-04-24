@@ -23,7 +23,7 @@ export default async function StudentPage() {
 
   const [content, admissions] = await Promise.all([
     getSiteContent(),
-    listAdmissionsByStudentEmail(student.email),
+    listAdmissionsByStudentEmail(student.email).catch(() => []),
   ]);
   return <StudentDashboardClient content={content} student={student} admissions={admissions} />;
 }
