@@ -376,6 +376,7 @@ body.dark .intro-splash-panel {
 }
 
 .navbar {
+  position: relative;
   min-height: 72px;
   display: flex;
   align-items: center;

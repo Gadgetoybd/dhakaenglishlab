@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Poppins } from "next/font/google";
+import { getSiteContent } from "@/lib/content-repository";
 import "./globals.css";
 import "./home.css";
 
@@ -14,14 +15,59 @@ const poppins = Poppins({
   weight: ["500", "600", "700", "800"],
 });
 
-export const metadata: Metadata = {
-  title: "Dhaka English Lab | Learn English & IELTS",
-  description:
-    "Simple lessons for speaking, writing, grammar, and IELTS success.",
-  icons: {
-    icon: "/logo.png",
-    apple: "/logo.png",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  const title = content.seo?.metaTitle?.trim() || content.branding.pageTitle;
+  const description =
+    content.seo?.metaDescription?.trim() || content.branding.metaDescription;
+  const keywords = content.seo?.keywords
+    ?.split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const ogTitle = content.seo?.ogTitle?.trim() || title;
+  const ogDescription = content.seo?.ogDescription?.trim() || description;
+  const rawOgImage = content.seo?.ogImageUrl?.trim() || "/logo.png";
+  const twitterCard = content.seo?.twitterCard === "summary" ? "summary" : "summary_large_image";
+
+  const siteUrlRaw = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
+  const metadataBase = new URL(siteUrlRaw.endsWith("/") ? siteUrlRaw.slice(0, -1) : siteUrlRaw);
+
+  const ogImage =
+    rawOgImage.startsWith("http://") || rawOgImage.startsWith("https://")
+      ? rawOgImage
+      : rawOgImage.startsWith("/")
+        ? rawOgImage
+        : `/${rawOgImage}`;
+
+  return {
+    metadataBase,
+    title,
+    description,
+    keywords: keywords?.length ? keywords : undefined,
+    icons: {
+      icon: "/logo.png",
+      apple: "/logo.png",
+    },
+    openGraph: {
+      title: ogTitle,
+      description: ogDescription,
+      type: "website",
+      url: metadataBase,
+      images: [{ url: ogImage }],
+    },
+    twitter: {
+      card: twitterCard,
+      title: ogTitle,
+      description: ogDescription,
+      images: [ogImage],
+    },
+  };
+}
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({

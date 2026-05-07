@@ -61,17 +61,10 @@ export default function ReadingPageClient({ content, studentLoggedIn = false }: 
     window.location.href = "/";
   };
 
-  const readingTests =
-    content.reading?.tests && content.reading.tests.length
-      ? content.reading.tests
-      : [
-          {
-            id: "test-1",
-            title: "Cambridge IELTS 18 Academic Reading Test 1",
-            pdfUrl:
-              content.reading?.pdfUrl || "/reading-tests/cambridge-ielts-18-academic-reading-test-1.pdf",
-          },
-        ];
+  const activeReadingTitle =
+    content.reading?.tests?.find((item) => item.id === content.reading?.activeTestId)?.title ||
+    content.reading?.tests?.[0]?.title ||
+    "Full Reading Passage";
 
   return (
     <>
@@ -89,25 +82,19 @@ export default function ReadingPageClient({ content, studentLoggedIn = false }: 
           <div className="container">
             <div className="section-head reveal in-view reading-catalog-head">
               <p className="eyebrow">IELTS Reading</p>
-              <h2>Choose Your Reading Test</h2>
+              <h2>Start Full Reading</h2>
               <p className="subtitle">
-                Click on any test card to start. The test page opens with full-screen PDF reading and
-                question panel together.
+                Open the full reading passage and practice reading without quiz/test mode.
               </p>
             </div>
             <div className="reading-test-catalog">
-              {readingTests.map((test) => (
-                <article className="reading-test-card reveal in-view" key={test.id}>
-                  <span className="reading-test-badge">Full Test</span>
-                  <h3>{test.title}</h3>
-                  <Link
-                    href={{ pathname: "/reading/test", query: { testId: test.id } }}
-                    className="reading-test-cta"
-                  >
-                    Take Test
-                  </Link>
-                </article>
-              ))}
+              <article className="reading-test-card reveal in-view">
+                <span className="reading-test-badge">Reading</span>
+                <h3>{activeReadingTitle}</h3>
+                <Link href="/reading/test" className="reading-test-cta">
+                  Start Reading
+                </Link>
+              </article>
             </div>
           </div>
         </section>

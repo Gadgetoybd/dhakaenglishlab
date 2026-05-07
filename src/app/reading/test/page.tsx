@@ -13,13 +13,6 @@ type ReadingTestPageProps = {
 export default async function ReadingTestPage({ searchParams }: ReadingTestPageProps) {
   const content = await getSiteContent();
   const studentLoggedIn = await isStudentSessionActive();
-  const params = searchParams ? await searchParams : undefined;
-  const initialTestId = params?.testId;
-  return (
-    <ReadingTestPageClient
-      content={content}
-      initialTestId={initialTestId}
-      studentLoggedIn={studentLoggedIn}
-    />
-  );
+  if (searchParams) await searchParams;
+  return <ReadingTestPageClient content={content} studentLoggedIn={studentLoggedIn} />;
 }

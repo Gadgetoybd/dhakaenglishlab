@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
 import { getSiteContent } from "@/lib/content-repository";
 import { sendSmtpTestEmail } from "@/lib/student-email";
+import type { SmtpSettings } from "@/lib/types";
 
 export const runtime = "nodejs";
 
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
       return withNoStore(Response.json({ ok: false, error: "Unauthorized." }, { status: 401 }));
     }
 
-    const body = (await request.json()) as { to?: string };
+    const body = (await request.json()) as { to?: string; smtpSettings?: SmtpSettings };
     const to = body.to?.trim();
     if (!to) {
       return withNoStore(
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     const content = await getSiteContent();
     await sendSmtpTestEmail({
       to,
-      smtpSettings: content.smtp,
+      smtpSettings: body.smtpSettings || content.smtp,
     });
 
     return withNoStore(Response.json({ ok: true }));

@@ -1,6 +1,8 @@
 import { DEFAULT_CONTENT } from "@/lib/default-content";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import type { SiteContent } from "@/lib/types";
+import { mkdir, readFile, writeFile } from "fs/promises";
+import path from "path";
 
 type SiteContentRow = {
   id: number;
@@ -9,6 +11,23 @@ type SiteContentRow = {
 };
 
 const DEFAULT_ROW_ID = 1;
+const LOCAL_CONTENT_FILE_PATH = path.join(process.cwd(), "data", "site-content.local.json");
+
+async function readLocalSiteContent() {
+  try {
+    const raw = await readFile(LOCAL_CONTENT_FILE_PATH, "utf8");
+    const parsed = JSON.parse(raw) as SiteContent;
+    return { ...DEFAULT_CONTENT, ...parsed };
+  } catch {
+    return DEFAULT_CONTENT;
+  }
+}
+
+async function writeLocalSiteContent(content: SiteContent) {
+  await mkdir(path.dirname(LOCAL_CONTENT_FILE_PATH), { recursive: true });
+  await writeFile(LOCAL_CONTENT_FILE_PATH, JSON.stringify(content, null, 2), "utf8");
+  return content;
+}
 
 export async function getSiteContent(): Promise<SiteContent> {
   try {
@@ -20,32 +39,37 @@ export async function getSiteContent(): Promise<SiteContent> {
       .single<Pick<SiteContentRow, "content">>();
 
     if (error || !data?.content) {
-      return DEFAULT_CONTENT;
+      return await readLocalSiteContent();
     }
 
     return { ...DEFAULT_CONTENT, ...data.content };
   } catch {
-    // Keep the site working even if env vars or DB is not ready.
-    return DEFAULT_CONTENT;
+    // Keep local development working without Supabase.
+    return await readLocalSiteContent();
   }
 }
 
 export async function saveSiteContent(content: SiteContent): Promise<SiteContent> {
-  const supabase = getSupabaseServerClient();
-  const payload = {
-    id: DEFAULT_ROW_ID,
-    content,
-  };
+  try {
+    const supabase = getSupabaseServerClient();
+    const payload = {
+      id: DEFAULT_ROW_ID,
+      content,
+    };
 
-  const { data, error } = await supabase
-    .from("site_content")
-    .upsert(payload)
-    .select("content")
-    .single<Pick<SiteContentRow, "content">>();
+    const { data, error } = await supabase
+      .from("site_content")
+      .upsert(payload)
+      .select("content")
+      .single<Pick<SiteContentRow, "content">>();
 
-  if (error || !data?.content) {
-    throw new Error(error?.message || "Failed to save site content.");
+    if (error || !data?.content) {
+      throw new Error(error?.message || "Failed to save site content.");
+    }
+
+    return data.content;
+  } catch {
+    // Local fallback when Supabase is unavailable or placeholders are used.
+    return await writeLocalSiteContent(content);
   }
-
-  return data.content;
 }

@@ -8,6 +8,7 @@ export type HeaderLinkItem = {
 const CORE_LINKS: HeaderLinkItem[] = [
   { label: "Home", href: "/" },
   { label: "Course", href: "/#lessons" },
+  { label: "Mock Test", href: "/mock-tests" },
   { label: "Contact", href: "/#contact" },
   { label: "Admission", href: "/admission" },
 ];
@@ -20,6 +21,7 @@ export function getHeaderLinks(options?: {
     return [
       { label: "Home", href: "/" },
       { label: "Dashboard", href: "/student" },
+      { label: "Mock Tests", href: "/mock-tests" },
       { label: "Logout", href: "#", isLogout: true },
     ];
   }

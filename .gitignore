@@ -37,6 +37,10 @@ yarn-error.log*
 # supabase CLI cache (do not commit)
 supabase/.temp/
 
+# local fallback data (contains real student data / hashes — never commit)
+/data/
+*.local.json
+
 # vercel
 .vercel
 

@@ -9,8 +9,10 @@ import type {
   AdmissionStatus,
   LiveCourse,
   NewsletterSubscriptionRecord,
+  SeoSettings,
   SiteContent,
   StudentRegistrationRecord,
+  TwitterCardType,
 } from "@/lib/types";
 
 type AdminDashboardProps = {
@@ -22,10 +24,38 @@ type AdminView =
   | "courses"
   | "admissions"
   | "student_registrations"
-  | "live_courses";
+  | "newsletter"
+  | "live_courses"
+  | "settings";
 type CourseSubView = "reading";
 const ADMIN_ACTIVE_VIEW_STORAGE_KEY = "admin_active_view";
 const ADMIN_ACTIVE_COURSE_SUB_VIEW_STORAGE_KEY = "admin_active_course_sub_view";
+
+function normalizeSeoForSave(seo: {
+  metaTitle: string;
+  metaDescription: string;
+  keywords: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImageUrl: string;
+  twitterCard: string;
+}): SeoSettings {
+  const twitterCard: TwitterCardType =
+    seo.twitterCard === "summary" ? "summary" : "summary_large_image";
+  return {
+    metaTitle: seo.metaTitle.trim(),
+    metaDescription: seo.metaDescription.trim(),
+    keywords: seo.keywords
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .join(", "),
+    ogTitle: seo.ogTitle.trim(),
+    ogDescription: seo.ogDescription.trim(),
+    ogImageUrl: seo.ogImageUrl.trim() || "/logo.png",
+    twitterCard,
+  };
+}
 
 function statusLabel(status: AdmissionStatus) {
   if (status === "payment_submitted") return "Payment Submitted";
@@ -57,6 +87,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
   const [smtpTestStatus, setSmtpTestStatus] = useState("");
   const [isTestingSmtp, setIsTestingSmtp] = useState(false);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const [busyReadingDeleteId, setBusyReadingDeleteId] = useState<string | null>(null);
   const [admissions, setAdmissions] = useState<AdmissionApplication[]>([]);
   const [studentRegistrations, setStudentRegistrations] = useState<StudentRegistrationRecord[]>([]);
   const [newsletterSubscriptions, setNewsletterSubscriptions] = useState<NewsletterSubscriptionRecord[]>([]);
@@ -110,6 +141,17 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
       pass: initialContent.smtp?.pass || "",
       from: initialContent.smtp?.from || "",
       enabled: Boolean(initialContent.smtp?.enabled),
+    },
+    seo: {
+      metaTitle: initialContent.seo?.metaTitle || initialContent.branding.pageTitle || "",
+      metaDescription:
+        initialContent.seo?.metaDescription || initialContent.branding.metaDescription || "",
+      keywords: initialContent.seo?.keywords || "",
+      ogTitle: initialContent.seo?.ogTitle ?? "",
+      ogDescription: initialContent.seo?.ogDescription ?? "",
+      ogImageUrl: initialContent.seo?.ogImageUrl || "/logo.png",
+      twitterCard:
+        initialContent.seo?.twitterCard === "summary" ? "summary" : "summary_large_image",
     },
   });
 
@@ -244,7 +286,9 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
       "courses",
       "admissions",
       "student_registrations",
+      "newsletter",
       "live_courses",
+      "settings",
     ];
     if (savedView && validViews.includes(savedView as AdminView)) {
       setActiveView(savedView as AdminView);
@@ -301,6 +345,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
           from: form.smtp.from.trim(),
           enabled: form.smtp.enabled,
         },
+        seo: normalizeSeoForSave(form.seo),
         reading: {
           pdfUrl:
             form.readingTests.find((item) => item.id === form.activeReadingTestId)?.pdfUrl ||
@@ -335,6 +380,11 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
   const onReadingPdfUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (!form.activeReadingTestId) {
+      setPdfStatus("Please add/select a test first.");
+      event.target.value = "";
+      return;
+    }
 
     setIsUploadingPdf(true);
     setPdfStatus("Uploading PDF...");
@@ -398,18 +448,69 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
     router.refresh();
   };
 
-  const removeReadingTest = (id: string) => {
-    setForm((prev) => {
-      if (prev.readingTests.length <= 1) return prev;
-      const nextTests = prev.readingTests.filter((item) => item.id !== id);
-      const nextActive =
-        prev.activeReadingTestId === id ? nextTests[0]?.id || prev.activeReadingTestId : prev.activeReadingTestId;
-      return {
+  const removeReadingTest = async (id: string) => {
+    const target = form.readingTests.find((item) => item.id === id);
+    if (!target) return;
+    const confirmed = window.confirm(`Delete "${target.title}" permanently?`);
+    if (!confirmed) return;
+
+    const nextTests = form.readingTests.filter((item) => item.id !== id);
+    const nextActive =
+      form.activeReadingTestId === id ? nextTests[0]?.id || "" : form.activeReadingTestId;
+    const nextActivePdfUrl =
+      nextTests.find((item) => item.id === nextActive)?.pdfUrl || nextTests[0]?.pdfUrl || "";
+
+    setBusyReadingDeleteId(id);
+    setPdfStatus("Deleting test...");
+    try {
+      const normalizedSkillTracks = skillTracksForDisplay(
+        form.skillTracks.map((item) => item.trim()).filter(Boolean)
+      );
+      const content: SiteContent = {
+        ...initialContent,
+        skillTracks: normalizedSkillTracks.length ? normalizedSkillTracks : initialContent.skillTracks,
+        smtp: {
+          host: form.smtp.host.trim(),
+          port: form.smtp.port.trim(),
+          user: form.smtp.user.trim(),
+          pass: form.smtp.pass,
+          from: form.smtp.from.trim(),
+          enabled: form.smtp.enabled,
+        },
+        seo: normalizeSeoForSave(form.seo),
+        reading: {
+          pdfUrl: nextActivePdfUrl,
+          activeTestId: nextActive || undefined,
+          tests: nextTests.map((item) => ({
+            id: item.id,
+            title: item.title.trim() || "Untitled Test",
+            pdfUrl: item.pdfUrl.trim(),
+          })),
+        },
+      };
+
+      const res = await fetch("/api/content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Failed to delete reading test.");
+      }
+
+      setForm((prev) => ({
         ...prev,
         readingTests: nextTests,
         activeReadingTestId: nextActive,
-      };
-    });
+      }));
+      setStatus(`Deleted "${target.title}" successfully.`);
+      setPdfStatus(nextTests.length ? "Test deleted." : "No reading tests available. Add a new test.");
+    } catch (error) {
+      setPdfStatus(error instanceof Error ? error.message : "Failed to delete reading test.");
+    } finally {
+      setBusyReadingDeleteId(null);
+    }
   };
 
   const onSendSmtpTestEmail = async () => {
@@ -424,7 +525,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
       const res = await fetch("/api/admin/test-smtp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: smtpTestEmail.trim() }),
+        body: JSON.stringify({ to: smtpTestEmail.trim(), smtpSettings: form.smtp }),
       });
       const data = (await res.json()) as { ok: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -571,8 +672,8 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
 
   return (
     <div className="min-h-screen bg-[#eef2f9] text-[#1b2559]">
-      <div className="flex min-h-screen">
-        <aside className="hidden w-72 shrink-0 bg-[#111a31] px-5 py-6 text-[#dbe7ff] lg:block">
+      <div className="flex min-h-screen lg:h-screen lg:overflow-hidden">
+        <aside className="hidden w-72 shrink-0 bg-[#111a31] px-5 py-6 text-[#dbe7ff] lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
           <div className="mb-8 flex items-center gap-2">
             <div className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-[#5b7cfa] to-[#6f44f1] font-bold text-white">
               D
@@ -638,6 +739,12 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
             >
               Live Courses
             </button>
+            <Link
+              href="/admin/mock-tests"
+              className="block w-full rounded-lg px-3 py-2 text-left text-[#adc0e7] hover:bg-[#1a2745]"
+            >
+              Mock Tests
+            </Link>
             <button
               type="button"
               onClick={() => setActiveView("student_registrations")}
@@ -651,6 +758,17 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
             </button>
             <button
               type="button"
+              onClick={() => setActiveView("newsletter")}
+              className={`w-full cursor-pointer rounded-lg px-3 py-2 text-left ${
+                activeView === "newsletter"
+                  ? "bg-[#1b2949] font-medium text-white"
+                  : "text-[#adc0e7] hover:bg-[#1a2745]"
+              }`}
+            >
+              Newsletter Subscribers
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveView("admissions")}
               className={`w-full cursor-pointer rounded-lg px-3 py-2 text-left ${
                 activeView === "admissions"
@@ -659,6 +777,17 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               }`}
             >
               Admissions
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView("settings")}
+              className={`w-full cursor-pointer rounded-lg px-3 py-2 text-left ${
+                activeView === "settings"
+                  ? "bg-[#1b2949] font-medium text-white"
+                  : "text-[#adc0e7] hover:bg-[#1a2745]"
+              }`}
+            >
+              Settings
             </button>
           </div>
 
@@ -676,17 +805,17 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
           </div>
         </aside>
 
-        <div className="flex-1">
+        <div className="min-w-0 flex-1 lg:h-screen lg:overflow-y-auto">
           <header className="sticky top-0 z-20 border-b border-[#dde5f5] bg-white/90 backdrop-blur">
-            <div className="flex h-17 items-center justify-between px-4 md:px-6">
-              <div className="flex w-full max-w-md items-center rounded-xl border border-[#e1e7f5] bg-[#f8faff] px-3">
+            <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center gap-3 px-4 py-3 md:flex-nowrap md:justify-between md:px-6 xl:px-8">
+              <div className="flex w-full min-w-0 items-center rounded-xl border border-[#e1e7f5] bg-[#f8faff] px-3 md:max-w-md">
                 <span className="text-[#8ea0c8]">⌕</span>
                 <input
-                  className="w-full bg-transparent px-2 py-2.5 text-sm outline-none"
+                  className="w-full min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none"
                   placeholder="Type to search..."
                 />
               </div>
-              <div className="ml-4 flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 md:ml-4 md:w-auto md:flex-nowrap">
                 <button
                   type="button"
                   onClick={onLogout}
@@ -700,16 +829,22 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                 >
                   View Site
                 </Link>
+                <Link
+                  href="/admin/mock-tests"
+                  className="rounded-lg border border-[#d9e3f7] bg-white px-3 py-2 text-sm font-medium"
+                >
+                  Mock Tests
+                </Link>
               </div>
             </div>
           </header>
 
-          <main className="space-y-6 p-4 md:p-6">
-            <section className="flex flex-wrap gap-2 lg:hidden">
+          <main className="mx-auto w-full max-w-[1320px] space-y-6 p-4 md:p-6 xl:p-8">
+            <section className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
               <button
                 type="button"
                 onClick={() => setActiveView("dashboard")}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
                   activeView === "dashboard"
                     ? "bg-[#1f2d57] text-white"
                     : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
@@ -720,7 +855,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               <button
                 type="button"
                 onClick={() => setActiveView("courses")}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
                   activeView === "courses"
                     ? "bg-[#1f2d57] text-white"
                     : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
@@ -734,7 +869,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   setActiveView("courses");
                   setActiveCourseSubView("reading");
                 }}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
                   activeView === "courses" && activeCourseSubView === "reading"
                     ? "bg-[#314b8f] text-white"
                     : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
@@ -745,7 +880,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               <button
                 type="button"
                 onClick={() => setActiveView("live_courses")}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
                   activeView === "live_courses"
                     ? "bg-[#1f2d57] text-white"
                     : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
@@ -753,10 +888,16 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               >
                 Live Courses
               </button>
+              <Link
+                href="/admin/mock-tests"
+                className="shrink-0 cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-3 py-1.5 text-sm text-[#1f2d57]"
+              >
+                Mock Tests
+              </Link>
               <button
                 type="button"
                 onClick={() => setActiveView("student_registrations")}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
                   activeView === "student_registrations"
                     ? "bg-[#1f2d57] text-white"
                     : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
@@ -766,14 +907,36 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               </button>
               <button
                 type="button"
+                onClick={() => setActiveView("newsletter")}
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                  activeView === "newsletter"
+                    ? "bg-[#1f2d57] text-white"
+                    : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
+                }`}
+              >
+                Newsletter
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveView("admissions")}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
                   activeView === "admissions"
                     ? "bg-[#1f2d57] text-white"
                     : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
                 }`}
               >
                 Admissions
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView("settings")}
+                className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                  activeView === "settings"
+                    ? "bg-[#1f2d57] text-white"
+                    : "border border-[#d8e2f5] bg-white text-[#1f2d57]"
+                }`}
+              >
+                Settings
               </button>
             </section>
 
@@ -1190,16 +1353,8 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               </section>
             )}
 
-            <section
-              className={`grid gap-6 ${
-                activeView === "dashboard"
-                  ? "xl:grid-cols-[1.25fr_1fr]"
-                  : activeView === "courses"
-                    ? "xl:grid-cols-1"
-                    : "xl:grid-cols-1"
-              }`}
-            >
-              {(activeView === "dashboard" || activeView === "courses") && (
+            <section className="space-y-6">
+              {(activeView === "dashboard" || activeView === "courses" || activeView === "settings") && (
                 <form onSubmit={onSubmit} className="space-y-4">
                 {(activeView === "dashboard" || activeView === "courses") && (
                   <div className="space-y-4">
@@ -1207,10 +1362,14 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   <div className="mb-3 flex items-center justify-between">
                     <div>
                       <h2 className="text-lg font-semibold">
-                        Course Manager / {activeCourseSubView === "reading" ? "Reading" : "Reading"}
+                        {activeView === "courses"
+                          ? `Course Manager / ${activeCourseSubView === "reading" ? "Reading" : "Reading"}`
+                          : "Course Manager"}
                       </h2>
                       <p className="text-sm text-[#6e7b9a]">
-                        Update Reading, Listening, Writing, Speaking items from this section.
+                        {activeView === "courses"
+                          ? "Skill tracks plus Reading PDF tests. Use the sidebar Reading item for PDF tools."
+                          : "Homepage skill cards. Open Course Manager in the menu for Reading PDF tools."}
                       </p>
                     </div>
                     <button
@@ -1242,6 +1401,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   </div>
                 </div>
 
+                {activeView === "courses" && activeCourseSubView === "reading" ? (
                 <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
                   <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -1287,12 +1447,16 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                         Select Active Test
                       </label>
                       <select
-                        value={form.activeReadingTestId}
+                        value={form.activeReadingTestId || ""}
                         onChange={(event) =>
                           setForm((prev) => ({ ...prev, activeReadingTestId: event.target.value }))
                         }
+                        disabled={form.readingTests.length === 0}
                         className="w-full rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm"
                       >
+                        {form.readingTests.length === 0 ? (
+                          <option value="">No tests yet</option>
+                        ) : null}
                         {form.readingTests.map((test) => (
                           <option key={test.id} value={test.id}>
                             {test.title}
@@ -1307,7 +1471,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                         accept="application/pdf"
                         className="hidden"
                         onChange={onReadingPdfUpload}
-                        disabled={isUploadingPdf}
+                        disabled={isUploadingPdf || form.readingTests.length === 0}
                       />
                     </label>
                     {form.readingTests.find((item) => item.id === form.activeReadingTestId)?.pdfUrl ? (
@@ -1323,19 +1487,24 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   </div>
                   <p className="mb-3 text-sm text-[#6e7b9a]">{pdfStatus}</p>
 
-                  <div className="space-y-2 overflow-x-auto">
+                  <div className="space-y-2">
+                    {form.readingTests.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-[#d8e2f5] bg-white p-4 text-sm text-[#6e7b9a]">
+                        No reading tests available. Click "+ Add Test" to create one.
+                      </p>
+                    ) : null}
                     {form.readingTests.map((test, index) => {
                       const isActive = test.id === form.activeReadingTestId;
                       return (
                         <article
                           key={test.id}
-                          className={`min-w-[980px] rounded-xl border p-3 ${
+                          className={`w-full min-w-0 rounded-xl border p-3 ${
                             isActive ? "border-[#bcd0f8] bg-[#f6f9ff]" : "border-[#e5ecfb] bg-white"
                           }`}
                         >
-                          <div className="grid grid-cols-[56px_1fr_1.2fr_auto] items-center gap-3">
+                          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.2fr)_auto] lg:items-center lg:gap-3">
                             <div className="flex items-center gap-2">
-                              <span className="grid h-7 w-7 place-items-center rounded-full bg-[#e8efff] text-xs font-bold text-[#1f2d57]">
+                              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#e8efff] text-xs font-bold text-[#1f2d57]">
                                 {index + 1}
                               </span>
                               <span
@@ -1346,13 +1515,17 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                                 {isActive ? "Active" : "Inactive"}
                               </span>
                             </div>
-                            <div className="truncate rounded-xl border border-[#d8e2f5] bg-white px-3 py-2 text-sm font-medium text-[#1f2d57]">
-                              {test.title || "Untitled Test"}
+                            <div className="min-w-0 rounded-xl border border-[#d8e2f5] bg-white px-3 py-2 text-sm font-medium text-[#1f2d57]">
+                              <span className="line-clamp-2 lg:truncate lg:whitespace-nowrap">
+                                {test.title || "Untitled Test"}
+                              </span>
                             </div>
-                            <div className="truncate rounded-xl border border-[#d8e2f5] bg-white px-3 py-2 text-sm text-[#5e739c]">
-                              {test.pdfUrl || "No PDF URL added yet"}
+                            <div className="min-w-0 rounded-xl border border-[#d8e2f5] bg-white px-3 py-2 text-sm text-[#5e739c]">
+                              <span className="break-all lg:truncate lg:break-normal lg:whitespace-nowrap">
+                                {test.pdfUrl || "No PDF URL added yet"}
+                              </span>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
                               <button
                                 type="button"
                                 onClick={() => router.push(`/admin/reading/${test.id}`)}
@@ -1373,10 +1546,12 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                               ) : null}
                               <button
                                 type="button"
-                                onClick={() => removeReadingTest(test.id)}
-                                className="cursor-pointer rounded-lg border border-[#f0c9c9] px-2.5 py-1 text-xs text-[#a33b3b]"
+                                onClick={() => void removeReadingTest(test.id)}
+                                disabled={busyReadingDeleteId === test.id}
+                                className="cursor-pointer rounded-lg border border-[#f0c9c9] px-2.5 py-1 text-xs text-[#a33b3b] disabled:cursor-not-allowed disabled:opacity-60"
+                                title="Delete this test permanently"
                               >
-                                Remove
+                                {busyReadingDeleteId === test.id ? "Removing..." : "Remove"}
                               </button>
                             </div>
                           </div>
@@ -1385,8 +1560,256 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                     })}
                   </div>
                 </div>
+                ) : null}
                   </div>
                 )}
+
+                {activeView === "settings" ? (
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                      <div className="mb-3">
+                        <h2 className="text-lg font-semibold">SMTP Settings</h2>
+                        <p className="text-sm text-[#6e7b9a]">
+                          Configure your mail server for student notifications and newsletter features.
+                        </p>
+                      </div>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <label className="grid gap-1 text-sm">
+                          <span>Host</span>
+                          <input
+                            value={form.smtp.host}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                smtp: { ...prev.smtp, host: event.target.value },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="smtp.gmail.com"
+                          />
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Port</span>
+                          <input
+                            value={form.smtp.port}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                smtp: { ...prev.smtp, port: event.target.value },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="587"
+                          />
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Username</span>
+                          <input
+                            value={form.smtp.user}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                smtp: { ...prev.smtp, user: event.target.value },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="your@email.com"
+                          />
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Password / App Password</span>
+                          <input
+                            type="password"
+                            value={form.smtp.pass}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                smtp: { ...prev.smtp, pass: event.target.value },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="••••••••"
+                          />
+                        </label>
+                        <label className="grid gap-1 text-sm md:col-span-2">
+                          <span>From Email</span>
+                          <input
+                            value={form.smtp.from}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                smtp: { ...prev.smtp, from: event.target.value },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="no-reply@dhakaenglishlab.com"
+                          />
+                        </label>
+                        <label className="flex items-center gap-2 text-sm md:col-span-2">
+                          <input
+                            type="checkbox"
+                            checked={form.smtp.enabled}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                smtp: { ...prev.smtp, enabled: event.target.checked },
+                              }))
+                            }
+                          />
+                          Enable SMTP
+                        </label>
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <input
+                          type="email"
+                          value={smtpTestEmail}
+                          onChange={(event) => setSmtpTestEmail(event.target.value)}
+                          className="min-w-[220px] flex-1 rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm"
+                          placeholder="recipient@email.com"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void onSendSmtpTestEmail()}
+                          disabled={isTestingSmtp}
+                          className="cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
+                        >
+                          {isTestingSmtp ? "Sending..." : "Send Test Email"}
+                        </button>
+                      </div>
+                      <p className="mt-2 text-sm text-[#6e7b9a]">{smtpTestStatus}</p>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                      <div className="mb-3">
+                        <h2 className="text-lg font-semibold">Basic SEO Settings</h2>
+                        <p className="text-sm text-[#6e7b9a]">
+                          These values are used for browser title and search engine metadata.
+                        </p>
+                      </div>
+                      <div className="grid gap-3">
+                        <label className="grid gap-1 text-sm">
+                          <span>Meta Title</span>
+                          <input
+                            value={form.seo.metaTitle}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                seo: { ...prev.seo, metaTitle: event.target.value },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="Dhaka English Lab | Learn English & IELTS"
+                          />
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Meta Description</span>
+                          <textarea
+                            value={form.seo.metaDescription}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                seo: { ...prev.seo, metaDescription: event.target.value },
+                              }))
+                            }
+                            className="min-h-24 rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="Simple lessons for speaking, writing, grammar, and IELTS success."
+                          />
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Keywords (comma separated)</span>
+                          <input
+                            value={form.seo.keywords}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                seo: { ...prev.seo, keywords: event.target.value },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            placeholder="IELTS, English learning, Dhaka English Lab"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="mt-6 border-t border-[#e8edf7] pt-5">
+                        <h3 className="mb-1 text-base font-semibold text-[#1f2d57]">
+                          Social previews (Open Graph & Twitter)
+                        </h3>
+                        <p className="mb-3 text-sm text-[#6e7b9a]">
+                          Facebook, LinkedIn, and X use these when someone shares your site. Leave Open Graph
+                          title or description empty to reuse the meta title and description above. Set{" "}
+                          <span className="font-medium">NEXT_PUBLIC_SITE_URL</span> in production so image URLs
+                          resolve correctly.
+                        </p>
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <label className="grid gap-1 text-sm md:col-span-2">
+                            <span>Open Graph title (optional)</span>
+                            <input
+                              value={form.seo.ogTitle}
+                              onChange={(event) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  seo: { ...prev.seo, ogTitle: event.target.value },
+                                }))
+                              }
+                              className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                              placeholder="Same as meta title if empty"
+                            />
+                          </label>
+                          <label className="grid gap-1 text-sm md:col-span-2">
+                            <span>Open Graph description (optional)</span>
+                            <textarea
+                              value={form.seo.ogDescription}
+                              onChange={(event) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  seo: { ...prev.seo, ogDescription: event.target.value },
+                                }))
+                              }
+                              className="min-h-20 rounded-xl border border-[#d8e2f5] px-3 py-2"
+                              placeholder="Same as meta description if empty"
+                            />
+                          </label>
+                          <label className="grid gap-1 text-sm md:col-span-2">
+                            <span>Share image URL or path</span>
+                            <input
+                              value={form.seo.ogImageUrl}
+                              onChange={(event) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  seo: { ...prev.seo, ogImageUrl: event.target.value },
+                                }))
+                              }
+                              className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                              placeholder="/logo.png or https://example.com/og.jpg"
+                            />
+                          </label>
+                          <label className="grid gap-1 text-sm md:col-span-2">
+                            <span>Twitter / X card type</span>
+                            <select
+                              value={form.seo.twitterCard}
+                              onChange={(event) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  seo: {
+                                    ...prev.seo,
+                                    twitterCard: event.target.value as
+                                      | "summary"
+                                      | "summary_large_image",
+                                  },
+                                }))
+                              }
+                              className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                            >
+                              <option value="summary_large_image">Summary with large image</option>
+                              <option value="summary">Summary</option>
+                            </select>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
 
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -1402,28 +1825,45 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               )}
 
 
-              {(activeView === "dashboard" ||
-                activeView === "admissions" ||
-                activeView === "student_registrations") && (
-                <div className="space-y-6">
-                  {(activeView === "dashboard" || activeView === "admissions") && (
-                  <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between gap-3">
+              {(activeView === "admissions" ||
+                activeView === "student_registrations" ||
+                activeView === "newsletter") && (
+                <div className="space-y-4">
+                  {activeView === "student_registrations" ? (
+                    <div className="border-b border-[#e4e9f5] pb-4">
+                      <h2 className="text-lg font-semibold text-[#1f2d57]">Student registrations</h2>
+                      <p className="mt-1 text-sm text-[#6e7b9a]">Manage registered student accounts.</p>
+                    </div>
+                  ) : activeView === "admissions" ? (
+                    <div className="border-b border-[#e4e9f5] pb-4">
+                      <h2 className="text-lg font-semibold text-[#1f2d57]">Admission verification</h2>
+                      <p className="mt-1 text-sm text-[#6e7b9a]">
+                        Review payments, verify, confirm, or reject applications.
+                      </p>
+                    </div>
+                  ) : activeView === "newsletter" ? (
+                    <div className="border-b border-[#e4e9f5] pb-4">
+                      <h2 className="text-lg font-semibold text-[#1f2d57]">Newsletter subscribers</h2>
+                      <p className="mt-1 text-sm text-[#6e7b9a]">Review emails and export the subscriber list.</p>
+                    </div>
+                  ) : null}
+                  <div className="grid min-h-0 grid-cols-1 items-stretch gap-6">
+                  {activeView === "admissions" && (
+                  <div className="flex h-full min-h-[320px] flex-col rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                    <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
                       <h2 className="text-lg font-semibold">Admission Verification</h2>
                       <button
                         type="button"
                         onClick={() => {
                           void loadAdmissions();
-                          void loadStudentRegistrations();
-                          void loadNewsletterSubscriptions();
                         }}
                         className="cursor-pointer rounded-full border border-[#d8e2f5] px-4 py-2 text-sm"
                       >
                         Refresh
                       </button>
                     </div>
-                    <p className="mb-4 text-sm text-[#6e7b9a]">{admissionStatus}</p>
-                    <div className="max-h-[620px] space-y-3 overflow-auto pr-1">
+                    <p className="mb-4 shrink-0 text-sm text-[#6e7b9a]">{admissionStatus}</p>
+                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                       {admissions.length === 0 ? (
                         <p className="rounded-xl border border-dashed border-[#d8e2f5] p-4 text-sm text-[#6e7b9a]">
                           No admission requests yet.
@@ -1484,9 +1924,9 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   </div>
                   )}
 
-                  {(activeView === "dashboard" || activeView === "student_registrations") && (
-                  <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between gap-3">
+                  {activeView === "student_registrations" && (
+                  <div className="flex h-full min-h-[320px] flex-col rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                    <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
                       <h2 className="text-lg font-semibold">Student Registrations</h2>
                       <div className="flex items-center gap-2">
                         <span className="rounded-full bg-[#eef3ff] px-3 py-1 text-xs font-semibold text-[#1f2d57]">
@@ -1500,9 +1940,9 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                         </a>
                       </div>
                     </div>
-                    <p className="mb-4 text-sm text-[#6e7b9a]">{studentRegistrationStatus}</p>
+                    <p className="mb-4 shrink-0 text-sm text-[#6e7b9a]">{studentRegistrationStatus}</p>
 
-                    <div className="max-h-[420px] space-y-3 overflow-auto pr-1">
+                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                       {studentRegistrations.length === 0 ? (
                         <p className="rounded-xl border border-dashed border-[#d8e2f5] p-4 text-sm text-[#6e7b9a]">
                           No student registrations yet.
@@ -1545,11 +1985,18 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   </div>
                   )}
 
-                  {(activeView === "dashboard" || activeView === "student_registrations") && (
-                  <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between gap-3">
+                  {activeView === "newsletter" && (
+                  <div className="flex h-full min-h-[320px] flex-col rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                    <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
                       <h2 className="text-lg font-semibold">Newsletter Subscribers</h2>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void loadNewsletterSubscriptions()}
+                          className="cursor-pointer rounded-full border border-[#d8e2f5] px-4 py-2 text-sm"
+                        >
+                          Refresh
+                        </button>
                         <span className="rounded-full bg-[#eef3ff] px-3 py-1 text-xs font-semibold text-[#1f2d57]">
                           {newsletterSubscriptions.length} total
                         </span>
@@ -1561,9 +2008,9 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                         </a>
                       </div>
                     </div>
-                    <p className="mb-4 text-sm text-[#6e7b9a]">{newsletterStatus}</p>
+                    <p className="mb-4 shrink-0 text-sm text-[#6e7b9a]">{newsletterStatus}</p>
 
-                    <div className="max-h-[320px] space-y-3 overflow-auto pr-1">
+                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                       {newsletterSubscriptions.length === 0 ? (
                         <p className="rounded-xl border border-dashed border-[#d8e2f5] p-4 text-sm text-[#6e7b9a]">
                           No newsletter subscribers yet.
@@ -1584,6 +2031,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                     </div>
                   </div>
                   )}
+                  </div>
                 </div>
               )}
             </section>

@@ -6,12 +6,19 @@ import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import { getHeaderLinks } from "@/lib/site-navigation";
 import { skillTracksForDisplay } from "@/lib/skill-tracks";
-import type { AdmissionApplication, AdmissionStatus, SiteContent, StudentPublicProfile } from "@/lib/types";
+import type {
+  AdmissionApplication,
+  AdmissionStatus,
+  MockTestAttempt,
+  SiteContent,
+  StudentPublicProfile,
+} from "@/lib/types";
 
 type Props = {
   content: SiteContent;
   student: StudentPublicProfile;
   admissions: AdmissionApplication[];
+  attempts: MockTestAttempt[];
 };
 
 function formatMoney(value: number) {
@@ -36,7 +43,7 @@ function statusChipClass(status: AdmissionStatus) {
   return "is-rejected";
 }
 
-export default function StudentDashboardClient({ content, student, admissions }: Props) {
+export default function StudentDashboardClient({ content, student, admissions, attempts }: Props) {
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("del-theme") === "dark";
@@ -65,6 +72,22 @@ export default function StudentDashboardClient({ content, student, admissions }:
     window.location.href = "/student/login";
   };
 
+  const ATTEMPTS_PER_PAGE = 10;
+  const [attemptsPage, setAttemptsPage] = useState(1);
+  const sortedAttempts = useMemo(
+    () =>
+      [...attempts].sort(
+        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      ),
+    [attempts]
+  );
+  const totalAttemptPages = Math.max(1, Math.ceil(sortedAttempts.length / ATTEMPTS_PER_PAGE));
+  const safeAttemptsPage = Math.min(attemptsPage, totalAttemptPages);
+  const visibleAttempts = sortedAttempts.slice(
+    (safeAttemptsPage - 1) * ATTEMPTS_PER_PAGE,
+    safeAttemptsPage * ATTEMPTS_PER_PAGE
+  );
+
   const readingTests = useMemo(() => {
     if (content.reading?.tests && content.reading.tests.length > 0) {
       return content.reading.tests;
@@ -89,7 +112,7 @@ export default function StudentDashboardClient({ content, student, admissions }:
   const quickStats = useMemo(() => {
     const pending = admissions.filter((a) => a.status === "payment_submitted").length;
     const confirmed = admissions.filter((a) => a.status === "admission_confirmed").length;
-    const memberDate = new Date(student.created_at).toLocaleDateString(undefined, {
+    const memberDate = new Date(student.created_at).toLocaleDateString("en-US", {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -135,7 +158,7 @@ export default function StudentDashboardClient({ content, student, admissions }:
                   <>
                     {" "}
                     · Last session{" "}
-                    {new Date(student.last_login_at).toLocaleString(undefined, {
+                    {new Date(student.last_login_at).toLocaleString("en-US", {
                       dateStyle: "medium",
                       timeStyle: "short",
                     })}
@@ -170,7 +193,7 @@ export default function StudentDashboardClient({ content, student, admissions }:
                     {admissions.map((item) => (
                       <li key={item.id}>
                         <span className="student-timeline-time">
-                          {new Date(item.created_at).toLocaleDateString(undefined, {
+                          {new Date(item.created_at).toLocaleDateString("en-US", {
                             month: "short",
                             day: "numeric",
                             year: "numeric",
@@ -258,6 +281,110 @@ export default function StudentDashboardClient({ content, student, admissions }:
 
               <section className="student-panel-card reveal in-view">
                 <div className="student-card-head">
+                  <h3>Mock test history</h3>
+                  <Link href="/mock-tests" className="text-link">
+                    Start new
+                  </Link>
+                </div>
+                {sortedAttempts.length === 0 ? (
+                  <p className="student-empty-hint">No mock test attempts yet. Start one from the mock tests page.</p>
+                ) : (
+                  <>
+                    <ul className="student-task-list">
+                      {visibleAttempts.map((attempt) => (
+                        <li key={attempt.id}>
+                          <div>
+                            <p className="student-task-title">{attempt.testId}</p>
+                            <p className="student-task-due">
+                              {attempt.status.replace("_", " ")} ·{" "}
+                              {new Date(attempt.updatedAt).toLocaleDateString("en-US", {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </p>
+                          </div>
+                          {attempt.status === "in_progress" ? (
+                            <span className="student-status-chip is-pending">In Progress</span>
+                          ) : (
+                            <Link
+                              href={`/mock-tests/attempt/${encodeURIComponent(attempt.id)}/result`}
+                              className="student-status-chip is-reviewed"
+                              style={{ textDecoration: "none" }}
+                            >
+                              View Result
+                            </Link>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {totalAttemptPages > 1 ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "0.5rem",
+                          marginTop: "0.85rem",
+                          paddingTop: "0.75rem",
+                          borderTop: "1px solid color-mix(in oklab, var(--border) 70%, transparent)",
+                          fontSize: "0.78rem",
+                        }}
+                      >
+                        <span style={{ color: "var(--muted)" }}>
+                          Showing {(safeAttemptsPage - 1) * ATTEMPTS_PER_PAGE + 1}–
+                          {Math.min(safeAttemptsPage * ATTEMPTS_PER_PAGE, sortedAttempts.length)} of{" "}
+                          {sortedAttempts.length}
+                        </span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                          <button
+                            type="button"
+                            onClick={() => setAttemptsPage((p) => Math.max(1, p - 1))}
+                            disabled={safeAttemptsPage <= 1}
+                            className="student-pager-btn"
+                            style={{
+                              padding: "0.3rem 0.7rem",
+                              borderRadius: "999px",
+                              border: "1px solid color-mix(in oklab, var(--border) 80%, transparent)",
+                              background: "var(--surface)",
+                              color: "var(--text)",
+                              cursor: safeAttemptsPage <= 1 ? "not-allowed" : "pointer",
+                              opacity: safeAttemptsPage <= 1 ? 0.5 : 1,
+                              fontWeight: 600,
+                            }}
+                          >
+                            ← Prev
+                          </button>
+                          <span style={{ fontWeight: 600, color: "var(--text)" }}>
+                            Page {safeAttemptsPage} / {totalAttemptPages}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAttemptsPage((p) => Math.min(totalAttemptPages, p + 1))}
+                            disabled={safeAttemptsPage >= totalAttemptPages}
+                            className="student-pager-btn"
+                            style={{
+                              padding: "0.3rem 0.7rem",
+                              borderRadius: "999px",
+                              border: "1px solid color-mix(in oklab, var(--border) 80%, transparent)",
+                              background: "var(--surface)",
+                              color: "var(--text)",
+                              cursor: safeAttemptsPage >= totalAttemptPages ? "not-allowed" : "pointer",
+                              opacity: safeAttemptsPage >= totalAttemptPages ? 0.5 : 1,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Next →
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </section>
+
+              <section className="student-panel-card reveal in-view">
+                <div className="student-card-head">
                   <h3>Payments</h3>
                   <span className="student-card-badge">From your requests</span>
                 </div>
@@ -273,7 +400,7 @@ export default function StudentDashboardClient({ content, student, admissions }:
                         <p>Latest request</p>
                         <h4>{formatMoney(Number(paymentSummary.latest.paid_amount))}</h4>
                         <span>
-                          {new Date(paymentSummary.latest.created_at).toLocaleDateString(undefined, {
+                          {new Date(paymentSummary.latest.created_at).toLocaleDateString("en-US", {
                             year: "numeric",
                             month: "short",
                             day: "numeric",
