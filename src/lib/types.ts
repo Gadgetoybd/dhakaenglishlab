@@ -116,6 +116,53 @@ export type NewsletterSubscriptionRecord = {
   created_at: string;
 };
 
+export type CourseLeadStatus =
+  | "new"
+  | "contacted"
+  | "payment_submitted"
+  | "payment_verified"
+  | "converted"
+  | "closed";
+
+/**
+ * A "Course Lead / Inquiry" submitted from a marketing landing page (e.g. the
+ * IELTS Reading landing). Captures both top-of-funnel inquiries AND optional
+ * payment details (bKash/Nagad/Upay/Rocket) that admins can verify.
+ */
+export type CourseLead = {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  /** Identifier of the landing page that captured the lead, e.g. `ielts_reading`. */
+  source: string;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  /** Current self-reported English level, e.g. "Beginner", "Band 5". */
+  current_level: string | null;
+  /** Target IELTS band the student wants to reach. */
+  target_band: string | null;
+  /** Reason for taking IELTS, e.g. "Higher Study", "Job / Immigration". */
+  reason: string | null;
+  /** Free-form message from the student. */
+  message: string | null;
+  status: CourseLeadStatus;
+  /** Internal note added by an admin during follow-up. */
+  admin_note: string | null;
+  /** Optional: mobile financial service used to pay course fee. */
+  payment_method: PaymentMethod | null;
+  /** Sender's bKash/Nagad/Upay/Rocket number used to send the payment. */
+  sender_number: string | null;
+  /** Transaction ID (TrxID) returned by the MFS. */
+  transaction_id: string | null;
+  /** Paid amount in BDT. */
+  paid_amount: number | null;
+  /** Admin who verified the payment, if any. */
+  verified_by: string | null;
+  /** Optional verification note left by the admin. */
+  verification_note: string | null;
+};
+
 export type SmtpSettings = {
   host: string;
   port: string;

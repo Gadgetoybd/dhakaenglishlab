@@ -1,5 +1,6 @@
 import { DEFAULT_CONTENT } from "@/lib/default-content";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { getWritableFilePath } from "@/lib/writable-data-dir";
 import type { SiteContent } from "@/lib/types";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
@@ -11,7 +12,7 @@ type SiteContentRow = {
 };
 
 const DEFAULT_ROW_ID = 1;
-const LOCAL_CONTENT_FILE_PATH = path.join(process.cwd(), "data", "site-content.local.json");
+const LOCAL_CONTENT_FILE_PATH = getWritableFilePath("site-content.local.json");
 
 async function readLocalSiteContent() {
   try {
@@ -24,8 +25,12 @@ async function readLocalSiteContent() {
 }
 
 async function writeLocalSiteContent(content: SiteContent) {
-  await mkdir(path.dirname(LOCAL_CONTENT_FILE_PATH), { recursive: true });
-  await writeFile(LOCAL_CONTENT_FILE_PATH, JSON.stringify(content, null, 2), "utf8");
+  try {
+    await mkdir(path.dirname(LOCAL_CONTENT_FILE_PATH), { recursive: true });
+    await writeFile(LOCAL_CONTENT_FILE_PATH, JSON.stringify(content, null, 2), "utf8");
+  } catch (err) {
+    console.warn("[content-repository] local persistence skipped:", err);
+  }
   return content;
 }
 

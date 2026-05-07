@@ -745,6 +745,12 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
             >
               Mock Tests
             </Link>
+            <Link
+              href="/admin/course-leads"
+              className="block w-full rounded-lg px-3 py-2 text-left text-[#adc0e7] hover:bg-[#1a2745]"
+            >
+              Course Leads
+            </Link>
             <button
               type="button"
               onClick={() => setActiveView("student_registrations")}
@@ -835,6 +841,12 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                 >
                   Mock Tests
                 </Link>
+                <Link
+                  href="/admin/course-leads"
+                  className="rounded-lg border border-[#d9e3f7] bg-white px-3 py-2 text-sm font-medium"
+                >
+                  Course Leads
+                </Link>
               </div>
             </div>
           </header>
@@ -893,6 +905,12 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                 className="shrink-0 cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-3 py-1.5 text-sm text-[#1f2d57]"
               >
                 Mock Tests
+              </Link>
+              <Link
+                href="/admin/course-leads"
+                className="shrink-0 cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-3 py-1.5 text-sm text-[#1f2d57]"
+              >
+                Course Leads
               </Link>
               <button
                 type="button"

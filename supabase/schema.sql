@@ -98,3 +98,73 @@ execute function public.set_updated_at();
 
 alter table public.admissions
   add column if not exists live_course_id bigint references public.live_courses (id) on delete set null;
+
+-- ---------------------------------------------------------------------------
+-- Mock test attempts (student sessions / scores). Used by mock-test-repository.
+-- ---------------------------------------------------------------------------
+create table if not exists public.mock_test_attempts (
+  id text primary key,
+  test_id text not null,
+  student_id bigint not null,
+  started_at timestamptz not null,
+  submitted_at timestamptz,
+  expires_at timestamptz not null,
+  status text not null default 'in_progress',
+  answers jsonb not null default '[]'::jsonb,
+  section_results jsonb,
+  total_earned_marks numeric,
+  total_marks numeric,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists mock_test_attempts_student_idx
+  on public.mock_test_attempts (student_id);
+
+create index if not exists mock_test_attempts_test_idx
+  on public.mock_test_attempts (test_id);
+
+drop trigger if exists trg_mock_test_attempts_updated_at on public.mock_test_attempts;
+create trigger trg_mock_test_attempts_updated_at
+before update on public.mock_test_attempts
+for each row
+execute function public.set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- Course leads (IELTS landing inquiries + optional payment fields)
+-- ---------------------------------------------------------------------------
+create table if not exists public.course_leads (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  source text not null default 'ielts_reading',
+  full_name text not null,
+  phone text not null,
+  email text,
+  current_level text,
+  target_band text,
+  reason text,
+  message text,
+  status text not null default 'new',
+  admin_note text,
+  payment_method text,
+  sender_number text,
+  transaction_id text,
+  paid_amount numeric,
+  verified_by text,
+  verification_note text
+);
+
+alter table public.course_leads
+  add column if not exists payment_method text,
+  add column if not exists sender_number text,
+  add column if not exists transaction_id text,
+  add column if not exists paid_amount numeric,
+  add column if not exists verified_by text,
+  add column if not exists verification_note text;
+
+drop trigger if exists trg_course_leads_updated_at on public.course_leads;
+create trigger trg_course_leads_updated_at
+before update on public.course_leads
+for each row
+execute function public.set_updated_at();

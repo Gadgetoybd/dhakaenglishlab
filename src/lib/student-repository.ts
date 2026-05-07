@@ -2,6 +2,7 @@ import { pbkdf2Sync, randomBytes, timingSafeEqual } from "crypto";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
+import { getWritableFilePath } from "@/lib/writable-data-dir";
 import type { StudentPublicProfile, StudentRegistrationRecord, StudentUser } from "@/lib/types";
 
 const PASSWORD_ITERATIONS = 120000;
@@ -13,7 +14,7 @@ type StudentRow = Pick<
   "id" | "created_at" | "updated_at" | "full_name" | "email" | "password_hash" | "last_login_at"
 >;
 
-const LOCAL_STUDENTS_FILE_PATH = path.join(process.cwd(), "data", "students.local.json");
+const LOCAL_STUDENTS_FILE_PATH = getWritableFilePath("students.local.json");
 
 type LocalStudentsStore = {
   students: StudentRow[];
@@ -34,8 +35,12 @@ async function readLocalStudentsStore(): Promise<LocalStudentsStore> {
 }
 
 async function writeLocalStudentsStore(store: LocalStudentsStore) {
-  await mkdir(path.dirname(LOCAL_STUDENTS_FILE_PATH), { recursive: true });
-  await writeFile(LOCAL_STUDENTS_FILE_PATH, JSON.stringify(store, null, 2), "utf8");
+  try {
+    await mkdir(path.dirname(LOCAL_STUDENTS_FILE_PATH), { recursive: true });
+    await writeFile(LOCAL_STUDENTS_FILE_PATH, JSON.stringify(store, null, 2), "utf8");
+  } catch (err) {
+    console.warn("[student-repository] local persistence skipped:", err);
+  }
 }
 
 function toPublicProfile(

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "admin:hash": "node scripts/generate-admin-password-hash.mjs"
+    "admin:hash": "node scripts/generate-admin-password-hash.mjs",
+    "db:apply": "node scripts/apply-supabase-schema.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.104.0",
@@ -20,10 +21,12 @@
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.0",
+    "@types/pg": "^8.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
+    "pg": "^8.20.0",
     "supabase": "^2.95.0",
     "tailwindcss": "^4",
     "typescript": "^5"

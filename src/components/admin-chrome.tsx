@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
-type AdminNavKey = "dashboard" | "mock_tests";
+type AdminNavKey = "dashboard" | "mock_tests" | "course_leads";
 
 type DashboardView =
   | "dashboard"
@@ -117,6 +117,17 @@ export default function AdminChrome({ children, activeNav, liveOverview }: Props
             Mock Tests
           </Link>
 
+          <Link
+            href="/admin/course-leads"
+            className={`block w-full cursor-pointer rounded-lg px-3 py-2 text-left transition ${
+              activeNav === "course_leads"
+                ? "bg-[#1b2949] font-semibold !text-white"
+                : "!text-[#adc0e7] hover:bg-[#1a2745]"
+            }`}
+          >
+            Course Leads
+          </Link>
+
           {sidebarItem(
             "Student Registrations",
             () => goToDashboardView("student_registrations"),
@@ -191,6 +202,16 @@ export default function AdminChrome({ children, activeNav, liveOverview }: Props
               >
                 Mock Tests
               </Link>
+              <Link
+                href="/admin/course-leads"
+                className={`rounded-lg border px-3 py-2 text-sm font-medium ${
+                  activeNav === "course_leads"
+                    ? "border-[#1f2d57] bg-[#1f2d57] !text-white"
+                    : "border-[#d9e3f7] bg-white !text-[#1b2559]"
+                }`}
+              >
+                Course Leads
+              </Link>
             </div>
           </div>
         </header>
@@ -216,6 +237,16 @@ export default function AdminChrome({ children, activeNav, liveOverview }: Props
               }`}
             >
               Mock Tests
+            </Link>
+            <Link
+              href="/admin/course-leads"
+              className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                activeNav === "course_leads"
+                  ? "bg-[#1f2d57] !text-white"
+                  : "border border-[#d8e2f5] bg-white !text-[#1f2d57]"
+              }`}
+            >
+              Course Leads
             </Link>
             <button
               type="button"
