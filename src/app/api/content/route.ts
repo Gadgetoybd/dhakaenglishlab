@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
+import { revalidateTag } from "next/cache";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
-import { saveSiteContent, getSiteContent } from "@/lib/content-repository";
+import { ADMIN_OVERVIEW_CACHE_TAG } from "@/lib/admin-sidebar-overview";
+import { SITE_CONTENT_CACHE_TAG, saveSiteContent, getSiteContent } from "@/lib/content-repository";
 import type { SiteContent } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -34,6 +36,8 @@ export async function PUT(request: Request) {
     }
 
     const saved = await saveSiteContent(body.content);
+    revalidateTag(SITE_CONTENT_CACHE_TAG, "max");
+    revalidateTag(ADMIN_OVERVIEW_CACHE_TAG, "max");
     return Response.json({ ok: true, content: saved });
   } catch (error) {
     return Response.json(

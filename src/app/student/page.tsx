@@ -1,7 +1,7 @@
 import StudentDashboardClient from "@/components/student-dashboard-client";
 import { listAdmissionsByStudentEmail } from "@/lib/admission-repository";
 import { getSiteContent } from "@/lib/content-repository";
-import { listStudentMockTestAttempts } from "@/lib/mock-test-repository";
+import { listStudentInProgressMockTests, listStudentMockSubmissions } from "@/lib/reading-repository";
 import { getStudentPublicProfileById } from "@/lib/student-repository";
 import { STUDENT_SESSION_COOKIE, verifyStudentSessionToken } from "@/lib/student-auth";
 import { cookies } from "next/headers";
@@ -22,10 +22,19 @@ export default async function StudentPage() {
     redirect("/student/login");
   }
 
-  const [content, admissions, attempts] = await Promise.all([
+  const [content, admissions, mockSubmissions, mockInProgress] = await Promise.all([
     getSiteContent(),
     listAdmissionsByStudentEmail(student.email).catch(() => []),
-    listStudentMockTestAttempts(student.id).catch(() => []),
+    listStudentMockSubmissions(student.id).catch(() => []),
+    listStudentInProgressMockTests(student.id).catch(() => []),
   ]);
-  return <StudentDashboardClient content={content} student={student} admissions={admissions} attempts={attempts} />;
+  return (
+    <StudentDashboardClient
+      content={content}
+      student={student}
+      admissions={admissions}
+      mockSubmissions={mockSubmissions}
+      mockInProgress={mockInProgress}
+    />
+  );
 }

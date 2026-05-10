@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { getSiteContent } from "@/lib/content-repository";
+import { ADMIN_OVERVIEW_CACHE_TAG } from "@/lib/admin-sidebar-overview";
 import {
   STUDENT_SESSION_COOKIE,
   createStudentSessionToken,
@@ -6,7 +9,6 @@ import {
 } from "@/lib/student-auth";
 import { sendStudentWelcomeEmail } from "@/lib/student-email";
 import { registerStudent } from "@/lib/student-repository";
-import { getSiteContent } from "@/lib/content-repository";
 
 export const runtime = "nodejs";
 
@@ -41,6 +43,7 @@ export async function POST(request: Request) {
     }
 
     const token = createStudentSessionToken(student.id);
+    revalidateTag(ADMIN_OVERVIEW_CACHE_TAG, "max");
     const response = NextResponse.json({ ok: true, student, mailSent });
     response.cookies.set(STUDENT_SESSION_COOKIE, token, {
       httpOnly: true,

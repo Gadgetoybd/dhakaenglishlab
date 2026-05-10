@@ -1,6 +1,12 @@
 import { cookies } from "next/headers";
+import { revalidateTag } from "next/cache";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
-import { createLiveCourse, listAllLiveCourses } from "@/lib/live-course-repository";
+import { ADMIN_OVERVIEW_CACHE_TAG } from "@/lib/admin-sidebar-overview";
+import {
+  PUBLISHED_LIVE_COURSES_CACHE_TAG,
+  createLiveCourse,
+  listAllLiveCourses,
+} from "@/lib/live-course-repository";
 import type { LiveCourseUpsertInput } from "@/lib/live-course-repository";
 
 export const runtime = "nodejs";
@@ -55,6 +61,8 @@ export async function POST(request: Request) {
     };
 
     const course = await createLiveCourse(input);
+    revalidateTag(PUBLISHED_LIVE_COURSES_CACHE_TAG, "max");
+    revalidateTag(ADMIN_OVERVIEW_CACHE_TAG, "max");
     return Response.json({ ok: true, course }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json(

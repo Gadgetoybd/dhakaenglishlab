@@ -1,5 +1,10 @@
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import type { LiveCourse } from "@/lib/types";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
+
+/** Call `revalidateTag` after admin mutates live courses (see api/admin/live-courses). */
+export const PUBLISHED_LIVE_COURSES_CACHE_TAG = "published-live-courses";
 
 const SELECT = `
   id,
@@ -31,7 +36,7 @@ function mapLiveCourse(row: Record<string, unknown>): LiveCourse {
   };
 }
 
-export async function listPublishedLiveCourses(): Promise<LiveCourse[]> {
+async function loadPublishedLiveCoursesOnce(): Promise<LiveCourse[]> {
   const supabase = getSupabaseServerClient();
   const { data, error } = await supabase
     .from("live_courses")
@@ -43,6 +48,19 @@ export async function listPublishedLiveCourses(): Promise<LiveCourse[]> {
   if (error) throw new Error(error.message || "Failed to load live courses.");
   return (data ?? []).map((row) => mapLiveCourse(row as Record<string, unknown>));
 }
+
+const listPublishedLiveCoursesCrossRequest = unstable_cache(loadPublishedLiveCoursesOnce, ["published-live-courses-v1"], {
+  revalidate: 60,
+  tags: [PUBLISHED_LIVE_COURSES_CACHE_TAG],
+});
+
+/** Public home page list; cached in production to cut duplicate Supabase work on navigation. */
+export const listPublishedLiveCourses = cache(async (): Promise<LiveCourse[]> => {
+  if (process.env.NODE_ENV === "development") {
+    return loadPublishedLiveCoursesOnce();
+  }
+  return listPublishedLiveCoursesCrossRequest();
+});
 
 export async function listAllLiveCourses(): Promise<LiveCourse[]> {
   const supabase = getSupabaseServerClient();

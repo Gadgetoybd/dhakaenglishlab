@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "admin:hash": "node scripts/generate-admin-password-hash.mjs",
-    "db:apply": "node scripts/apply-supabase-schema.mjs"
+    "db:apply": "node scripts/apply-supabase-schema.mjs",
+    "db:seed": "node scripts/apply-reading-seed.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.104.0",

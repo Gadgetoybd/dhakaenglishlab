@@ -4,8 +4,10 @@ import {
   listAdmissions,
   updateAdmissionStatus,
 } from "@/lib/admission-repository";
+import { ADMIN_OVERVIEW_CACHE_TAG } from "@/lib/admin-sidebar-overview";
 import { getLiveCourseById } from "@/lib/live-course-repository";
 import { cookies } from "next/headers";
+import { revalidateTag } from "next/cache";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
 import type { AdmissionStatus, PaymentMethod } from "@/lib/types";
 
@@ -123,6 +125,7 @@ export async function POST(request: Request) {
       liveCourseId: liveCourseId ?? null,
     });
 
+    revalidateTag(ADMIN_OVERVIEW_CACHE_TAG, "max");
     return Response.json({ ok: true, admission }, { status: 201 });
   } catch (error) {
     return Response.json(
@@ -174,6 +177,7 @@ export async function PATCH(request: Request) {
       verificationNote: body.verificationNote?.trim(),
     });
 
+    revalidateTag(ADMIN_OVERVIEW_CACHE_TAG, "max");
     return Response.json({ ok: true, admission });
   } catch (error) {
     return Response.json(

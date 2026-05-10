@@ -95,6 +95,13 @@ export default function ReadingPageClient({ content, studentLoggedIn = false }: 
                   Start Reading
                 </Link>
               </article>
+              <article className="reading-test-card reveal in-view">
+                <span className="reading-test-badge">Mock Test</span>
+                <h3>Reading mock tests (passage + questions)</h3>
+                <Link href="/mock-tests" className="reading-test-cta">
+                  Open mock tests
+                </Link>
+              </article>
             </div>
           </div>
         </section>

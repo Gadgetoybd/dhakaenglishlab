@@ -366,13 +366,28 @@ body.dark .intro-splash-panel {
     0 28px 56px rgba(0, 0, 0, 0.42);
 }
 
+/* Fixed so the bar stays visible while scrolling (sticky breaks with overflow-x on html/body). */
+:root {
+  /* Navbar min-height (~72px) + border + optional notch (safe-area added in padding on .header). */
+  --site-header-offset: calc(76px + env(safe-area-inset-top, 0px));
+}
+
 .header {
-  position: sticky;
+  position: fixed;
+  left: 0;
+  right: 0;
   top: 0;
   z-index: 50;
-  background: color-mix(in oklab, var(--surface) 90%, transparent);
+  padding-top: env(safe-area-inset-top, 0);
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* SiteHeader is immediately followed by <main> on public/student/reading pages. */
+header.header + main {
+  padding-top: var(--site-header-offset);
 }
 
 .navbar {
@@ -1823,6 +1838,16 @@ body.dark .hero-card-top h3 {
 
 .reading-fullpage-section {
   padding: 0.75rem 0 1rem;
+}
+
+.reading-fullpage-main.reading-session--popup-results-only .reading-fullpage-toolbar,
+.reading-fullpage-main.reading-session--popup-results-only .reading-exam-grid {
+  display: none;
+}
+
+.reading-fullpage-main.reading-session--popup-results-only .reading-fullpage-section {
+  padding: 0;
+  min-height: 0;
 }
 
 .reading-test-page .container {

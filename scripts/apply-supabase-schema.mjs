@@ -51,6 +51,19 @@ function deriveProjectRef() {
   return match ? match[1] : null;
 }
 
+/** Postgres URL from Dashboard → Settings → Database → Database password. */
+function resolveDatabaseUrl() {
+  const direct = (process.env.DATABASE_URL || process.env.SUPABASE_DB_URL)?.trim();
+  if (direct) return direct;
+
+  const password = process.env.SUPABASE_DB_PASSWORD?.trim();
+  const ref = deriveProjectRef();
+  if (password && ref) {
+    return `postgresql://postgres:${encodeURIComponent(password)}@db.${ref}.supabase.co:5432/postgres`;
+  }
+  return null;
+}
+
 async function applyViaManagementApi(token, projectRef, sql) {
   console.log(`▶  Using Supabase Management API for project ${projectRef}`);
   const res = await fetch(
@@ -66,9 +79,9 @@ async function applyViaManagementApi(token, projectRef, sql) {
   );
   const text = await res.text();
   if (!res.ok) {
-    console.error(`\n❌  Migration failed (HTTP ${res.status}):`);
-    console.error(text);
-    process.exit(1);
+    const err = new Error(`Management API HTTP ${res.status}: ${text}`);
+    err.status = res.status;
+    throw err;
   }
   console.log(`\n✅  Migration applied successfully.\n`);
   if (text && text !== "[]" && text !== "null") {
@@ -98,12 +111,33 @@ async function main() {
   const sqlPath = path.join(__dirname, "..", "supabase", "apply-on-dashboard.sql");
   const sql = await readFile(sqlPath, "utf8");
 
-  const accessToken = process.env.SUPABASE_ACCESS_TOKEN;
+  const accessToken = (process.env.SUPABASE_ACCESS_TOKEN || "").trim();
   const projectRef = deriveProjectRef();
-  const databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
+  const databaseUrl = resolveDatabaseUrl();
 
   if (accessToken && projectRef) {
-    await applyViaManagementApi(accessToken, projectRef, sql);
+    try {
+      await applyViaManagementApi(accessToken, projectRef, sql);
+    } catch (e) {
+      const status = e && typeof e === "object" && "status" in e ? e.status : undefined;
+      const msg = e instanceof Error ? e.message : String(e);
+      if (databaseUrl && (status === 401 || status === 403)) {
+        console.warn(`\n⚠️  Management API unauthorized (${status}). Falling back to direct Postgres…\n`);
+        await applyViaPg(databaseUrl, sql);
+      } else if (databaseUrl) {
+        console.warn(`\n⚠️  Management API error: ${msg}\n   Retrying via direct Postgres…\n`);
+        await applyViaPg(databaseUrl, sql);
+      } else {
+        console.error(`\n❌  Migration failed: ${msg}\n`);
+        if (!databaseUrl) {
+          console.error(
+            "   Fix: add SUPABASE_DB_PASSWORD (Dashboard → Settings → Database) to .env.local so db:apply can use Postgres, " +
+              "or create a new access token at https://supabase.com/dashboard/account/tokens\n"
+          );
+        }
+        process.exit(1);
+      }
+    }
   } else if (databaseUrl) {
     await applyViaPg(databaseUrl, sql);
   } else {
@@ -113,8 +147,9 @@ async function main() {
         "❌  No credentials provided.",
         "",
         "Use one of:",
-        "  • SUPABASE_ACCESS_TOKEN=<sbp_...> npm run db:apply   (recommended)",
-        "  • DATABASE_URL='postgresql://...' npm run db:apply",
+        "  • SUPABASE_ACCESS_TOKEN=<sbp_...> npm run db:apply   (Dashboard → Account → Access Tokens)",
+        "  • DATABASE_URL='postgresql://postgres:PASSWORD@db.PROJECT_REF.supabase.co:5432/postgres' npm run db:apply",
+        "  • SUPABASE_DB_PASSWORD='...' npm run db:apply   (uses SUPABASE_URL from .env.local for host)",
         "",
       ].join("\n")
     );
@@ -122,8 +157,8 @@ async function main() {
   }
 
   console.log(`   Tables ensured:`);
-  console.log(`     • public.mock_test_attempts`);
   console.log(`     • public.course_leads (incl. payment columns)`);
+  console.log(`     • public.reading_tests / reading_passages / reading_questions / reading_user_answers`);
   console.log(`     • public.set_updated_at()  +  triggers\n`);
 }
 

@@ -280,25 +280,28 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
   }, []);
 
   useEffect(() => {
-    const savedView = window.localStorage.getItem(ADMIN_ACTIVE_VIEW_STORAGE_KEY);
-    const validViews: AdminView[] = [
-      "dashboard",
-      "courses",
-      "admissions",
-      "student_registrations",
-      "newsletter",
-      "live_courses",
-      "settings",
-    ];
-    if (savedView && validViews.includes(savedView as AdminView)) {
-      setActiveView(savedView as AdminView);
-    }
+    const timer = window.setTimeout(() => {
+      const savedView = window.localStorage.getItem(ADMIN_ACTIVE_VIEW_STORAGE_KEY);
+      const validViews: AdminView[] = [
+        "dashboard",
+        "courses",
+        "admissions",
+        "student_registrations",
+        "newsletter",
+        "live_courses",
+        "settings",
+      ];
+      if (savedView && validViews.includes(savedView as AdminView)) {
+        setActiveView(savedView as AdminView);
+      }
 
-    const savedCourseSubView = window.localStorage.getItem(ADMIN_ACTIVE_COURSE_SUB_VIEW_STORAGE_KEY);
-    const validCourseSubViews: CourseSubView[] = ["reading"];
-    if (savedCourseSubView && validCourseSubViews.includes(savedCourseSubView as CourseSubView)) {
-      setActiveCourseSubView(savedCourseSubView as CourseSubView);
-    }
+      const savedCourseSubView = window.localStorage.getItem(ADMIN_ACTIVE_COURSE_SUB_VIEW_STORAGE_KEY);
+      const validCourseSubViews: CourseSubView[] = ["reading"];
+      if (savedCourseSubView && validCourseSubViews.includes(savedCourseSubView as CourseSubView)) {
+        setActiveCourseSubView(savedCourseSubView as CourseSubView);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -743,7 +746,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
               href="/admin/mock-tests"
               className="block w-full rounded-lg px-3 py-2 text-left text-[#adc0e7] hover:bg-[#1a2745]"
             >
-              Mock Tests
+              Mock Test
             </Link>
             <Link
               href="/admin/course-leads"
@@ -812,7 +815,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
         </aside>
 
         <div className="min-w-0 flex-1 lg:h-screen lg:overflow-y-auto">
-          <header className="sticky top-0 z-20 border-b border-[#dde5f5] bg-white/90 backdrop-blur">
+          <header className="sticky top-0 z-30 shrink-0 border-b border-[#dde5f5] bg-white/95 backdrop-blur-md supports-[backdrop-filter]:bg-white/85">
             <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center gap-3 px-4 py-3 md:flex-nowrap md:justify-between md:px-6 xl:px-8">
               <div className="flex w-full min-w-0 items-center rounded-xl border border-[#e1e7f5] bg-[#f8faff] px-3 md:max-w-md">
                 <span className="text-[#8ea0c8]">⌕</span>
@@ -839,7 +842,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   href="/admin/mock-tests"
                   className="rounded-lg border border-[#d9e3f7] bg-white px-3 py-2 text-sm font-medium"
                 >
-                  Mock Tests
+                  Mock Test
                 </Link>
                 <Link
                   href="/admin/course-leads"
@@ -904,7 +907,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                 href="/admin/mock-tests"
                 className="shrink-0 cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-3 py-1.5 text-sm text-[#1f2d57]"
               >
-                Mock Tests
+                Mock Test
               </Link>
               <Link
                 href="/admin/course-leads"
@@ -976,6 +979,38 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                 <p className="mt-2 text-2xl font-bold">{admissionStats.confirmed}</p>
               </article>
             </section>
+
+            {activeView === "dashboard" && (
+              <section className="rounded-2xl border border-[#c8d6f5] bg-gradient-to-r from-[#f4f7ff] via-white to-[#f8f6ff] p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-[#1f2d57]">Mock test</h2>
+                    <p className="mt-1 text-sm text-[#6e7b9a]">
+                      Reading, Listening, Writing, and Speaking — open the overview for full descriptions. Edit
+                      reading content in the builder. Students use the public{" "}
+                      <Link href="/mock-tests" className="font-medium text-[#1f2d57] underline">
+                        mock test
+                      </Link>{" "}
+                      page.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Link
+                      href="/admin/mock-tests"
+                      className="rounded-full border border-[#d8e2f5] bg-white px-4 py-2.5 text-sm font-semibold text-[#1f2d57]"
+                    >
+                      Overview
+                    </Link>
+                    <Link
+                      href="/admin/mock-tests/reading"
+                      className="rounded-full bg-[#1f2d57] px-4 py-2.5 text-sm font-semibold !text-white"
+                    >
+                      Reading builder
+                    </Link>
+                  </div>
+                </div>
+              </section>
+            )}
 
             {activeView === "live_courses" && (
               <div className="space-y-4">
@@ -1508,7 +1543,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   <div className="space-y-2">
                     {form.readingTests.length === 0 ? (
                       <p className="rounded-xl border border-dashed border-[#d8e2f5] bg-white p-4 text-sm text-[#6e7b9a]">
-                        No reading tests available. Click "+ Add Test" to create one.
+                        No reading tests available. Click &quot;+ Add Test&quot; to create one.
                       </p>
                     ) : null}
                     {form.readingTests.map((test, index) => {

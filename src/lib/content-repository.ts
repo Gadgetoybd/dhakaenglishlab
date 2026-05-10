@@ -2,8 +2,13 @@ import { DEFAULT_CONTENT } from "@/lib/default-content";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getWritableFilePath } from "@/lib/writable-data-dir";
 import type { SiteContent } from "@/lib/types";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
+
+/** Invalidate via `revalidateTag("site-content")` after admin saves (see api/content). */
+export const SITE_CONTENT_CACHE_TAG = "site-content";
 
 type SiteContentRow = {
   id: number;
@@ -14,11 +19,18 @@ type SiteContentRow = {
 const DEFAULT_ROW_ID = 1;
 const LOCAL_CONTENT_FILE_PATH = getWritableFilePath("site-content.local.json");
 
+/** Strip legacy keys removed from `SiteContent` so old JSON files / DB rows stay valid. */
+function normalizeSiteContent(raw: SiteContent): SiteContent {
+  const clone = { ...raw } as SiteContent & { mockTests?: unknown };
+  delete clone.mockTests;
+  return clone;
+}
+
 async function readLocalSiteContent() {
   try {
     const raw = await readFile(LOCAL_CONTENT_FILE_PATH, "utf8");
     const parsed = JSON.parse(raw) as SiteContent;
-    return { ...DEFAULT_CONTENT, ...parsed };
+    return normalizeSiteContent({ ...DEFAULT_CONTENT, ...parsed });
   } catch {
     return DEFAULT_CONTENT;
   }
@@ -34,7 +46,7 @@ async function writeLocalSiteContent(content: SiteContent) {
   return content;
 }
 
-export async function getSiteContent(): Promise<SiteContent> {
+async function loadSiteContentOnce(): Promise<SiteContent> {
   try {
     const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
@@ -47,19 +59,36 @@ export async function getSiteContent(): Promise<SiteContent> {
       return await readLocalSiteContent();
     }
 
-    return { ...DEFAULT_CONTENT, ...data.content };
+    return normalizeSiteContent({ ...DEFAULT_CONTENT, ...data.content });
   } catch {
     // Keep local development working without Supabase.
     return await readLocalSiteContent();
   }
 }
 
+const getSiteContentCrossRequest = unstable_cache(loadSiteContentOnce, ["site-content-row"], {
+  revalidate: 60,
+  tags: [SITE_CONTENT_CACHE_TAG],
+});
+
+/**
+ * Site JSON from DB (or local fallback). React `cache()` dedupes multiple calls in one request
+ * (e.g. root `generateMetadata` + page). In production, `unstable_cache` avoids hitting Supabase on every navigation.
+ */
+export const getSiteContent = cache(async (): Promise<SiteContent> => {
+  if (process.env.NODE_ENV === "development") {
+    return loadSiteContentOnce();
+  }
+  return getSiteContentCrossRequest();
+});
+
 export async function saveSiteContent(content: SiteContent): Promise<SiteContent> {
+  const normalized = normalizeSiteContent(content);
   try {
     const supabase = getSupabaseServerClient();
     const payload = {
       id: DEFAULT_ROW_ID,
-      content,
+      content: normalized,
     };
 
     const { data, error } = await supabase
@@ -72,9 +101,9 @@ export async function saveSiteContent(content: SiteContent): Promise<SiteContent
       throw new Error(error?.message || "Failed to save site content.");
     }
 
-    return data.content;
+    return normalizeSiteContent(data.content);
   } catch {
     // Local fallback when Supabase is unavailable or placeholders are used.
-    return await writeLocalSiteContent(content);
+    return await writeLocalSiteContent(normalized);
   }
 }

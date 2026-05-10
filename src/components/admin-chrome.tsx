@@ -1,10 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import type { LiveOverviewStats } from "@/lib/admin-sidebar-overview";
+import {
+  isMockTestCategoryLive,
+  MOCK_TEST_CATEGORY_ADMIN_HINT,
+  MOCK_TEST_CATEGORY_KEYS,
+  MOCK_TEST_CATEGORY_LABELS,
+} from "@/lib/mock-test-categories";
 
-type AdminNavKey = "dashboard" | "mock_tests" | "course_leads";
+export type { LiveOverviewStats };
+
+type AdminNavKey = "dashboard" | "reading_db" | "course_leads";
 
 type DashboardView =
   | "dashboard"
@@ -18,16 +27,6 @@ type DashboardView =
 const ADMIN_ACTIVE_VIEW_STORAGE_KEY = "admin_active_view";
 const ADMIN_ACTIVE_COURSE_SUB_VIEW_STORAGE_KEY = "admin_active_course_sub_view";
 
-export type LiveOverviewStats = {
-  skillCards: number;
-  registeredStudents: number;
-  newsletterEmails: number;
-  liveCourses: number;
-  admissions: number;
-  pending: number;
-  confirmed: number;
-};
-
 type Props = {
   children: ReactNode;
   /** Highlights the current area in the sidebar / mobile chips. */
@@ -38,6 +37,7 @@ type Props = {
 
 export default function AdminChrome({ children, activeNav, liveOverview }: Props) {
   const router = useRouter();
+  const pathname = usePathname() || "";
 
   const onLogout = async () => {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -106,16 +106,53 @@ export default function AdminChrome({ children, activeNav, liveOverview }: Props
 
           {sidebarItem("Live Courses", () => goToDashboardView("live_courses"), false)}
 
-          <Link
-            href="/admin/mock-tests"
-            className={`block w-full cursor-pointer rounded-lg px-3 py-2 text-left transition ${
-              activeNav === "mock_tests"
-                ? "bg-[#1b2949] font-semibold !text-white"
-                : "!text-[#adc0e7] hover:bg-[#1a2745]"
-            }`}
-          >
-            Mock Tests
-          </Link>
+          <div className="rounded-lg">
+            <Link
+              href="/admin/mock-tests"
+              className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold transition ${
+                pathname === "/admin/mock-tests"
+                  ? "bg-[#1b2949] !text-white"
+                  : "!text-[#dbe7ff] hover:bg-[#1a2745]"
+              }`}
+            >
+              Mock test
+            </Link>
+            <p className="mt-1 px-3 text-[10px] leading-snug text-[#7a8eba]">
+              Reading · Listening · Writing · Speaking — full details on overview
+            </p>
+            <div className="mt-2 ml-2 space-y-3 border-l border-[#2d3f68] pl-3">
+              {MOCK_TEST_CATEGORY_KEYS.map((key) => {
+                const hashHref = `/admin/mock-tests#${key}`;
+                const builderHref = `/admin/mock-tests/${key}`;
+                const onBuilder = pathname === builderHref;
+                return (
+                  <div key={key}>
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <Link
+                        href={hashHref}
+                        className="text-sm font-medium !text-[#c5d5f5] hover:underline"
+                      >
+                        {MOCK_TEST_CATEGORY_LABELS[key]}
+                      </Link>
+                      {isMockTestCategoryLive(key) ? (
+                        <Link
+                          href={builderHref}
+                          className={`text-[11px] font-medium hover:underline ${
+                            onBuilder ? "!text-[#9ae6c9]" : "!text-[#6eb89a]"
+                          }`}
+                        >
+                          Builder
+                        </Link>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[#7a8eba]">
+                      {MOCK_TEST_CATEGORY_ADMIN_HINT[key]}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
           <Link
             href="/admin/course-leads"
@@ -195,12 +232,12 @@ export default function AdminChrome({ children, activeNav, liveOverview }: Props
               <Link
                 href="/admin/mock-tests"
                 className={`rounded-lg border px-3 py-2 text-sm font-medium ${
-                  activeNav === "mock_tests"
+                  pathname.startsWith("/admin/mock-tests") && activeNav === "reading_db"
                     ? "border-[#1f2d57] bg-[#1f2d57] !text-white"
                     : "border-[#d9e3f7] bg-white !text-[#1b2559]"
                 }`}
               >
-                Mock Tests
+                Mock test
               </Link>
               <Link
                 href="/admin/course-leads"
@@ -230,13 +267,13 @@ export default function AdminChrome({ children, activeNav, liveOverview }: Props
             </Link>
             <Link
               href="/admin/mock-tests"
-              className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${
-                activeNav === "mock_tests"
+              className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-sm ${
+                pathname.startsWith("/admin/mock-tests")
                   ? "bg-[#1f2d57] !text-white"
                   : "border border-[#d8e2f5] bg-white !text-[#1f2d57]"
               }`}
             >
-              Mock Tests
+              Mock test
             </Link>
             <Link
               href="/admin/course-leads"

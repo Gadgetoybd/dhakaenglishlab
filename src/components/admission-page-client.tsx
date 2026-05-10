@@ -84,7 +84,10 @@ export default function AdmissionPageClient({
 
   useEffect(() => {
     if (!initialLiveCourseId || !liveCourses.some((c) => c.id === initialLiveCourseId)) return;
-    setForm((prev) => applyLiveCourseSelection(String(initialLiveCourseId), liveCourses, prev));
+    const timer = window.setTimeout(() => {
+      setForm((prev) => applyLiveCourseSelection(String(initialLiveCourseId), liveCourses, prev));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [initialLiveCourseId, liveCourses]);
 
   const toggleTheme = () => {

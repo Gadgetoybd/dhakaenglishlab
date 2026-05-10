@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
+import { revalidateTag } from "next/cache";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
+import { ADMIN_OVERVIEW_CACHE_TAG } from "@/lib/admin-sidebar-overview";
 import { deleteStudentRegistration, listStudentRegistrations } from "@/lib/student-repository";
 
 export const runtime = "nodejs";
@@ -46,6 +48,7 @@ export async function DELETE(request: Request) {
     }
 
     await deleteStudentRegistration(id);
+    revalidateTag(ADMIN_OVERVIEW_CACHE_TAG, "max");
     return withNoStore(Response.json({ ok: true }));
   } catch (error) {
     return withNoStore(

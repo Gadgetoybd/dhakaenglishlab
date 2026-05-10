@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { ADMIN_OVERVIEW_CACHE_TAG } from "@/lib/admin-sidebar-overview";
 import { createNewsletterSubscription } from "@/lib/newsletter-repository";
 
 export const runtime = "nodejs";
@@ -12,6 +14,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { email?: string };
     const subscription = await createNewsletterSubscription(body.email || "");
+    revalidateTag(ADMIN_OVERVIEW_CACHE_TAG, "max");
     return withNoStore(NextResponse.json({ ok: true, subscription }));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to subscribe email.";

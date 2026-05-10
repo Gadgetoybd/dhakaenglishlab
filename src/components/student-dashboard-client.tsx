@@ -2,23 +2,25 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { ReadingResultsModal } from "@/components/reading-results-modal";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import { getHeaderLinks } from "@/lib/site-navigation";
 import { skillTracksForDisplay } from "@/lib/skill-tracks";
 import type {
-  AdmissionApplication,
-  AdmissionStatus,
-  MockTestAttempt,
-  SiteContent,
-  StudentPublicProfile,
-} from "@/lib/types";
+  ReadingQuestionPublic,
+  ReadingReviewItem,
+  ReadingStudentMockInProgress,
+  ReadingStudentMockSubmission,
+} from "@/lib/reading-db-types";
+import type { AdmissionApplication, AdmissionStatus, SiteContent, StudentPublicProfile } from "@/lib/types";
 
 type Props = {
   content: SiteContent;
   student: StudentPublicProfile;
   admissions: AdmissionApplication[];
-  attempts: MockTestAttempt[];
+  mockSubmissions: ReadingStudentMockSubmission[];
+  mockInProgress: ReadingStudentMockInProgress[];
 };
 
 function formatMoney(value: number) {
@@ -43,11 +45,29 @@ function statusChipClass(status: AdmissionStatus) {
   return "is-rejected";
 }
 
-export default function StudentDashboardClient({ content, student, admissions, attempts }: Props) {
+export default function StudentDashboardClient({
+  content,
+  student,
+  admissions,
+  mockSubmissions,
+  mockInProgress,
+}: Props) {
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("del-theme") === "dark";
   });
+
+  const [dashMockResult, setDashMockResult] = useState<{
+    testId: string;
+    testTitle: string;
+    questions: ReadingQuestionPublic[];
+    reviewItems: ReadingReviewItem[];
+    correctCount: number;
+    total: number;
+  } | null>(null);
+  const [dashMockResultOpen, setDashMockResultOpen] = useState(false);
+  const [dashMockResultLoadingId, setDashMockResultLoadingId] = useState<string | null>(null);
+  const [dashMockRetaking, setDashMockRetaking] = useState(false);
 
   useEffect(() => {
     document.body.classList.toggle("dark", isDark);
@@ -72,21 +92,84 @@ export default function StudentDashboardClient({ content, student, admissions, a
     window.location.href = "/student/login";
   };
 
-  const ATTEMPTS_PER_PAGE = 10;
-  const [attemptsPage, setAttemptsPage] = useState(1);
-  const sortedAttempts = useMemo(
-    () =>
-      [...attempts].sort(
-        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      ),
-    [attempts]
-  );
-  const totalAttemptPages = Math.max(1, Math.ceil(sortedAttempts.length / ATTEMPTS_PER_PAGE));
-  const safeAttemptsPage = Math.min(attemptsPage, totalAttemptPages);
-  const visibleAttempts = sortedAttempts.slice(
-    (safeAttemptsPage - 1) * ATTEMPTS_PER_PAGE,
-    safeAttemptsPage * ATTEMPTS_PER_PAGE
-  );
+  const openMockResultOnDashboard = async (testId: string, testTitle: string) => {
+    setDashMockResultLoadingId(testId);
+    try {
+      const sessRes = await fetch(`/api/reading/tests/${encodeURIComponent(testId)}/session`);
+      const sess = (await sessRes.json()) as {
+        ok?: boolean;
+        test?: { title: string };
+        questions?: ReadingQuestionPublic[];
+        savedAnswers?: Record<string, string>;
+        error?: string;
+      };
+      if (!sessRes.ok || !sess.ok || !sess.questions?.length) {
+        alert(sess.error || "Could not load this mock test.");
+        return;
+      }
+      const answers = sess.savedAnswers && typeof sess.savedAnswers === "object" ? sess.savedAnswers : {};
+      const revRes = await fetch(`/api/reading/tests/${encodeURIComponent(testId)}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers }),
+      });
+      const rev = (await revRes.json()) as {
+        ok?: boolean;
+        review?: ReadingReviewItem[];
+        correctCount?: number;
+        total?: number;
+        error?: string;
+      };
+      if (!revRes.ok || !rev.ok || !rev.review) {
+        alert(rev.error || "Could not load your results.");
+        return;
+      }
+      const total = typeof rev.total === "number" ? rev.total : rev.review.length;
+      const correct =
+        typeof rev.correctCount === "number" ? rev.correctCount : rev.review.filter((r) => r.is_correct).length;
+      setDashMockResult({
+        testId,
+        testTitle: sess.test?.title?.trim() || testTitle,
+        questions: sess.questions,
+        reviewItems: rev.review,
+        correctCount: correct,
+        total,
+      });
+      setDashMockResultOpen(true);
+    } catch {
+      alert("Could not load your results.");
+    } finally {
+      setDashMockResultLoadingId(null);
+    }
+  };
+
+  const closeDashMockResult = () => {
+    setDashMockResultOpen(false);
+    setDashMockResult(null);
+  };
+
+  const retakeMockFromDashboard = async () => {
+    if (!dashMockResult) return;
+    if (!window.confirm("Clear all your answers for this test and start again?")) return;
+    setDashMockRetaking(true);
+    try {
+      const res = await fetch(`/api/reading/tests/${encodeURIComponent(dashMockResult.testId)}/reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        alert(data.error || "Could not reset the test.");
+        return;
+      }
+      window.location.href = `/mock-tests/${encodeURIComponent(dashMockResult.testId)}`;
+    } catch {
+      alert("Could not reset the test.");
+    } finally {
+      setDashMockRetaking(false);
+    }
+  };
 
   const readingTests = useMemo(() => {
     if (content.reading?.tests && content.reading.tests.length > 0) {
@@ -258,9 +341,9 @@ export default function StudentDashboardClient({ content, student, admissions, a
               <section className="student-panel-card reveal in-view">
                 <div className="student-card-head">
                   <h3>Courses on offer</h3>
-                  <a href="/#lessons" className="text-link">
+                  <Link href="/#lessons" className="text-link">
                     View on home
-                  </a>
+                  </Link>
                 </div>
                 {skillTracks.length === 0 ? (
                   <p className="student-empty-hint">Course list is being updated by the institute.</p>
@@ -281,106 +364,98 @@ export default function StudentDashboardClient({ content, student, admissions, a
 
               <section className="student-panel-card reveal in-view">
                 <div className="student-card-head">
-                  <h3>Mock test history</h3>
+                  <h3>Mock tests</h3>
                   <Link href="/mock-tests" className="text-link">
-                    Start new
+                    Open list
                   </Link>
                 </div>
-                {sortedAttempts.length === 0 ? (
-                  <p className="student-empty-hint">No mock test attempts yet. Start one from the mock tests page.</p>
-                ) : (
-                  <>
+                <p className="student-empty-hint" style={{ marginBottom: "0.75rem" }}>
+                  Reading mocks: passage on the left, questions on the right. Answers save automatically when you are
+                  signed in. Each time you <strong className="font-medium text-[#334164]">Submit</strong> a mock, your
+                  score is saved below.
+                </p>
+                <Link
+                  href="/mock-tests"
+                  className="student-status-chip is-reviewed"
+                  style={{ textDecoration: "none", display: "inline-block", marginBottom: "1rem" }}
+                >
+                  Go to mock tests
+                </Link>
+                <div style={{ marginBottom: "1.25rem" }}>
+                  <p className="student-card-badge" style={{ marginBottom: "0.5rem" }}>
+                    Continue (incomplete)
+                  </p>
+                  {mockInProgress.length === 0 ? (
+                    <p className="student-empty-hint">No tests in progress. Start a mock from the list above.</p>
+                  ) : (
                     <ul className="student-task-list">
-                      {visibleAttempts.map((attempt) => (
-                        <li key={attempt.id}>
+                      {mockInProgress.map((row) => (
+                        <li key={row.test_id}>
                           <div>
-                            <p className="student-task-title">{attempt.testId}</p>
+                            <p className="student-task-title">{row.test_title}</p>
                             <p className="student-task-due">
-                              {attempt.status.replace("_", " ")} ·{" "}
-                              {new Date(attempt.updatedAt).toLocaleDateString("en-US", {
-                                year: "numeric",
-                                month: "short",
-                                day: "numeric",
-                              })}
+                              {row.answered_count}/{row.total_questions} questions with answers
+                              {row.answered_count >= row.total_questions ? " · ready to submit" : ""}
                             </p>
                           </div>
-                          {attempt.status === "in_progress" ? (
-                            <span className="student-status-chip is-pending">In Progress</span>
-                          ) : (
-                            <Link
-                              href={`/mock-tests/attempt/${encodeURIComponent(attempt.id)}/result`}
-                              className="student-status-chip is-reviewed"
-                              style={{ textDecoration: "none" }}
-                            >
-                              View Result
-                            </Link>
-                          )}
+                          <Link
+                            href={`/mock-tests/${row.test_id}`}
+                            className="student-status-chip is-submitted"
+                            style={{ textDecoration: "none" }}
+                          >
+                            Open
+                          </Link>
                         </li>
                       ))}
                     </ul>
-                    {totalAttemptPages > 1 ? (
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "0.5rem",
-                          marginTop: "0.85rem",
-                          paddingTop: "0.75rem",
-                          borderTop: "1px solid color-mix(in oklab, var(--border) 70%, transparent)",
-                          fontSize: "0.78rem",
-                        }}
-                      >
-                        <span style={{ color: "var(--muted)" }}>
-                          Showing {(safeAttemptsPage - 1) * ATTEMPTS_PER_PAGE + 1}–
-                          {Math.min(safeAttemptsPage * ATTEMPTS_PER_PAGE, sortedAttempts.length)} of{" "}
-                          {sortedAttempts.length}
-                        </span>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                          <button
-                            type="button"
-                            onClick={() => setAttemptsPage((p) => Math.max(1, p - 1))}
-                            disabled={safeAttemptsPage <= 1}
-                            className="student-pager-btn"
-                            style={{
-                              padding: "0.3rem 0.7rem",
-                              borderRadius: "999px",
-                              border: "1px solid color-mix(in oklab, var(--border) 80%, transparent)",
-                              background: "var(--surface)",
-                              color: "var(--text)",
-                              cursor: safeAttemptsPage <= 1 ? "not-allowed" : "pointer",
-                              opacity: safeAttemptsPage <= 1 ? 0.5 : 1,
-                              fontWeight: 600,
-                            }}
-                          >
-                            ← Prev
-                          </button>
-                          <span style={{ fontWeight: 600, color: "var(--text)" }}>
-                            Page {safeAttemptsPage} / {totalAttemptPages}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setAttemptsPage((p) => Math.min(totalAttemptPages, p + 1))}
-                            disabled={safeAttemptsPage >= totalAttemptPages}
-                            className="student-pager-btn"
-                            style={{
-                              padding: "0.3rem 0.7rem",
-                              borderRadius: "999px",
-                              border: "1px solid color-mix(in oklab, var(--border) 80%, transparent)",
-                              background: "var(--surface)",
-                              color: "var(--text)",
-                              cursor: safeAttemptsPage >= totalAttemptPages ? "not-allowed" : "pointer",
-                              opacity: safeAttemptsPage >= totalAttemptPages ? 0.5 : 1,
-                              fontWeight: 600,
-                            }}
-                          >
-                            Next →
-                          </button>
-                        </div>
-                      </div>
-                    ) : null}
-                  </>
-                )}
+                  )}
+                </div>
+                <div>
+                  <p className="student-card-badge" style={{ marginBottom: "0.5rem" }}>
+                    Your results (submit history)
+                  </p>
+                  {mockSubmissions.length === 0 ? (
+                    <p className="student-empty-hint">
+                      No submitted mocks yet. Open a test, answer the questions, then press <strong>Submit</strong> to
+                      see your score here.
+                    </p>
+                  ) : (
+                    <ul className="student-task-list">
+                      {mockSubmissions.map((row) => {
+                        const pct = row.total > 0 ? Math.round((row.correct_count / row.total) * 100) : 0;
+                        const when = new Date(row.created_at).toLocaleString("en-US", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        });
+                        return (
+                          <li key={row.id}>
+                            <div>
+                              <p className="student-task-title">{row.test_title}</p>
+                              <p className="student-task-due">
+                                {when} · {row.correct_count}/{row.total} correct ({pct}%)
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="student-status-chip is-reviewed"
+                              style={{
+                                border: "none",
+                                cursor: dashMockResultLoadingId === row.test_id ? "wait" : "pointer",
+                              }}
+                              disabled={dashMockResultLoadingId === row.test_id}
+                              onClick={() => void openMockResultOnDashboard(row.test_id, row.test_title)}
+                            >
+                              {dashMockResultLoadingId === row.test_id ? "Loading…" : "View result"}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
               </section>
 
               <section className="student-panel-card reveal in-view">
@@ -436,6 +511,21 @@ export default function StudentDashboardClient({ content, student, admissions, a
         whatsappNumber={content.branding.whatsappNumber}
         mapQuickLinkHref={mapQuickLinkHref}
       />
+
+      {dashMockResult ? (
+        <ReadingResultsModal
+          open={dashMockResultOpen}
+          onClose={closeDashMockResult}
+          onRetake={() => void retakeMockFromDashboard()}
+          testTitle={dashMockResult.testTitle}
+          reviewItems={dashMockResult.reviewItems}
+          questions={dashMockResult.questions}
+          correctCount={dashMockResult.correctCount}
+          total={dashMockResult.total}
+          retaking={dashMockRetaking}
+          opaqueBackdrop
+        />
+      ) : null}
     </>
   );
 }

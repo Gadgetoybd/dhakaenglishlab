@@ -16,7 +16,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Site content (homepage / branding / mock tests JSON store)
+-- Site content (homepage / branding JSON store)
 -- ---------------------------------------------------------------------------
 create table if not exists public.site_content (
   id bigint primary key,
@@ -121,36 +121,7 @@ before update on public.newsletter_subscriptions
 for each row
 execute function public.set_updated_at();
 
--- ---------------------------------------------------------------------------
--- Mock test attempts (student sessions / scores)
--- ---------------------------------------------------------------------------
-create table if not exists public.mock_test_attempts (
-  id text primary key,
-  test_id text not null,
-  student_id bigint not null,
-  started_at timestamptz not null,
-  submitted_at timestamptz,
-  expires_at timestamptz not null,
-  status text not null default 'in_progress',
-  answers jsonb not null default '[]'::jsonb,
-  section_results jsonb,
-  total_earned_marks numeric,
-  total_marks numeric,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-create index if not exists mock_test_attempts_student_idx
-  on public.mock_test_attempts (student_id);
-
-create index if not exists mock_test_attempts_test_idx
-  on public.mock_test_attempts (test_id);
-
-drop trigger if exists trg_mock_test_attempts_updated_at on public.mock_test_attempts;
-create trigger trg_mock_test_attempts_updated_at
-before update on public.mock_test_attempts
-for each row
-execute function public.set_updated_at();
+drop table if exists public.mock_test_attempts cascade;
 
 -- ---------------------------------------------------------------------------
 -- Course leads (IELTS landing inquiries + optional payment fields)
@@ -190,3 +161,159 @@ create trigger trg_course_leads_updated_at
 before update on public.course_leads
 for each row
 execute function public.set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- Reading practice (passages + questions in Supabase; no JSON content store)
+-- ---------------------------------------------------------------------------
+create table if not exists public.reading_tests (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  title text not null,
+  slug text unique,
+  is_published boolean not null default false,
+  mock_category text not null default 'reading'
+);
+
+alter table public.reading_tests add column if not exists mock_category text default 'reading';
+
+update public.reading_tests set mock_category = 'reading' where mock_category is null;
+
+alter table public.reading_tests alter column mock_category set default 'reading';
+alter table public.reading_tests alter column mock_category set not null;
+
+alter table public.reading_tests drop constraint if exists reading_tests_mock_category_chk;
+alter table public.reading_tests add constraint reading_tests_mock_category_chk
+  check (mock_category in ('reading', 'listening', 'writing', 'spoken'));
+
+create index if not exists reading_tests_published_idx
+  on public.reading_tests (is_published);
+
+create index if not exists reading_tests_mock_category_idx
+  on public.reading_tests (mock_category, created_at desc);
+
+drop trigger if exists trg_reading_tests_updated_at on public.reading_tests;
+create trigger trg_reading_tests_updated_at
+before update on public.reading_tests
+for each row
+execute function public.set_updated_at();
+
+create table if not exists public.reading_passages (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  test_id uuid not null references public.reading_tests (id) on delete cascade,
+  title text not null default '',
+  passage_text text not null default '',
+  passage_image text,
+  order_no int not null default 0
+);
+
+create index if not exists reading_passages_test_order_idx
+  on public.reading_passages (test_id, order_no);
+
+drop trigger if exists trg_reading_passages_updated_at on public.reading_passages;
+create trigger trg_reading_passages_updated_at
+before update on public.reading_passages
+for each row
+execute function public.set_updated_at();
+
+create table if not exists public.reading_questions (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  passage_id uuid not null references public.reading_passages (id) on delete cascade,
+  question_no int not null,
+  question_type text not null,
+  question_text text not null default '',
+  options jsonb,
+  correct_answer text not null default '',
+  explanation text not null default '',
+  order_no int not null default 0,
+  constraint reading_questions_type_chk check (
+    question_type in (
+      'mcq',
+      'true_false_not_given',
+      'filling_the_gaps',
+      'note_completion',
+      'short_answer',
+      'matching'
+    )
+  )
+);
+
+create index if not exists reading_questions_passage_order_idx
+  on public.reading_questions (passage_id, order_no);
+
+drop trigger if exists trg_reading_questions_updated_at on public.reading_questions;
+create trigger trg_reading_questions_updated_at
+before update on public.reading_questions
+for each row
+execute function public.set_updated_at();
+
+-- Ensure existing projects also accept newly added question types.
+do $$
+begin
+  if exists (
+    select 1
+    from pg_constraint
+    where conname = 'reading_questions_type_chk'
+      and conrelid = 'public.reading_questions'::regclass
+  ) then
+    alter table public.reading_questions
+      drop constraint reading_questions_type_chk;
+  end if;
+end $$;
+
+alter table public.reading_questions
+  add constraint reading_questions_type_chk check (
+    question_type in (
+      'mcq',
+      'true_false_not_given',
+      'filling_the_gaps',
+      'note_completion',
+      'short_answer',
+      'matching'
+    )
+  );
+
+alter table public.reading_questions
+  add column if not exists question_group_id text null;
+
+create table if not exists public.reading_user_answers (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  user_id bigint references public.student_users (id) on delete set null,
+  guest_session_id text,
+  question_id uuid not null references public.reading_questions (id) on delete cascade,
+  answer text not null default '',
+  constraint reading_user_answers_actor_chk check (
+    user_id is not null or guest_session_id is not null
+  )
+);
+
+create unique index if not exists reading_user_answers_user_q_idx
+  on public.reading_user_answers (user_id, question_id)
+  where user_id is not null;
+
+create unique index if not exists reading_user_answers_guest_q_idx
+  on public.reading_user_answers (guest_session_id, question_id)
+  where guest_session_id is not null;
+
+create index if not exists reading_user_answers_question_idx
+  on public.reading_user_answers (question_id);
+
+create table if not exists public.reading_student_mock_submissions (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  user_id bigint not null references public.student_users (id) on delete cascade,
+  test_id uuid not null references public.reading_tests (id) on delete cascade,
+  correct_count int not null,
+  total int not null,
+  constraint reading_student_mock_submissions_counts_chk check (
+    correct_count >= 0 and total > 0 and correct_count <= total
+  )
+);
+
+create index if not exists reading_student_mock_submissions_user_created_idx
+  on public.reading_student_mock_submissions (user_id, created_at desc);

@@ -84,7 +84,7 @@ export default function AdminReadingTestEditor({ content, mode, testId }: Props)
     try {
       const existingTests = getReadingTests(content);
       let nextTests = existingTests;
-      let targetTestId = testId || `test-${Date.now()}`;
+      const targetTestId = testId || `test-${Date.now()}`;
 
       if (mode === "create") {
         nextTests = [
