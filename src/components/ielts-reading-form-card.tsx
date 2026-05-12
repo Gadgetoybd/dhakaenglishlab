@@ -12,7 +12,7 @@ import { useState } from "react";
  * amount) at the same time. Admins verify the payment from the dashboard.
  */
 
-type PaymentMethod = "bkash" | "nagad" | "upay" | "rocket";
+type PaymentMethod = "bkash";
 
 type FormState = {
   fullName: string;
@@ -72,33 +72,12 @@ const PAYMENT_OPTIONS: PaymentOption[] = [
     value: "bkash",
     label: "bKash",
     hint: "Send Money / Personal",
-    number: "01976 606160",
+    number: "01727 028296",
     accent: "#e2136e",
-  },
-  {
-    value: "nagad",
-    label: "Nagad",
-    hint: "Send Money / Personal",
-    number: "01976 606160",
-    accent: "#f15a29",
-  },
-  {
-    value: "upay",
-    label: "Upay",
-    hint: "Send Money / Personal",
-    number: "01976 606160",
-    accent: "#fb8c00",
-  },
-  {
-    value: "rocket",
-    label: "Rocket",
-    hint: "Send Money / Personal",
-    number: "01976 606160",
-    accent: "#8a2be2",
   },
 ];
 
-const COURSE_FEE_BDT = 3000;
+const COURSE_FEE_BDT = 2000;
 
 type FormErrors = Partial<
   Record<
@@ -342,7 +321,7 @@ export default function IeltsReadingFormCard({ whatsappNumber }: { whatsappNumbe
                     নিচের যেকোনো একটি Mobile Banking-এ <strong>৳ {COURSE_FEE_BDT.toLocaleString("en-US")}</strong> Send Money করুন।
                   </li>
                   <li>
-                    Receiver Number: <strong>01976 606160</strong> (Personal)।
+                    Method select করার পর নিচে দেখানো <strong>Receiver Number</strong> এ Send Money করুন।
                   </li>
                   <li>
                     Payment হলে যে <strong>Transaction ID (TrxID)</strong> পাবেন তা নিচের ফর্মে দিন।

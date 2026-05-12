@@ -46,8 +46,9 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords: keywords?.length ? keywords : undefined,
     icons: {
-      icon: "/logo.png",
-      apple: "/logo.png",
+      icon: [{ url: "/favicon.png", type: "image/png" }],
+      shortcut: "/favicon.png",
+      apple: "/favicon.png",
     },
     openGraph: {
       title: ogTitle,

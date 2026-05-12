@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Bricolage_Grotesque, Hind_Siliguri, Playfair_Display } from "next/font/google";
 import IeltsReadingEffects from "@/components/ielts-reading-effects";
 import IeltsReadingFormCard from "@/components/ielts-reading-form-card";
@@ -29,16 +30,16 @@ const hindSiliguri = Hind_Siliguri({
 export const dynamic = "force-static";
 
 const WHATSAPP_NUMBER = "8801976606160";
-const WHATSAPP_DISPLAY = "01976 606160";
+const FREE_CLASS_LINK = "https://chat.whatsapp.com/JmVEzb8ygkF0ZYUit3tWUS?mode=gi_t";
 
 export const metadata: Metadata = {
-  title: "IELTS Reading Master — Band 7+ Guaranteed | Dhaka English Lab",
+  title: "IELTS Reading Admission Open | Dhaka English Lab",
   description:
-    "১০১টি Passage ও ১০০০ Vocabulary — দেশের সেরা বিশেষজ্ঞ শিক্ষকদের সরাসরি গাইডেন্সে আপনার স্বপ্নের IELTS Reading Band 7+ Score নিশ্চিত করুন।",
+    "Practice IELTS Reading Daily With Expert Teachers And Structured Guidance. Improve IELTS Reading score with 101 passages and vocabulary support.",
   openGraph: {
-    title: "IELTS Reading Master — Band 7+ Guaranteed",
+    title: "Join Free IELTS Reading Class | Dhaka English Lab",
     description:
-      "১০১টি Passage ও ১০০০ Vocabulary — দেশের সেরা বিশেষজ্ঞ শিক্ষকদের সরাসরি গাইডেন্সে আপনার স্বপ্নের IELTS Reading Band 7+ Score নিশ্চিত করুন।",
+      "Free IELTS Reading Demo Class With PDF Notes And Recorded Lecture Support.",
     type: "website",
   },
 };
@@ -202,9 +203,18 @@ export default function IeltsReadingLandingPage() {
 
       {/* NAV */}
       <nav className="ielts-nav">
-        <div className="nav-logo">IELTS Reading</div>
-        <a href="#admission" className="nav-cta">
-          Admission নিন
+        <div className="nav-brand">
+          <Image
+            src="/dhaka-english-lab-logo.png"
+            alt="Dhaka English Lab"
+            width={180}
+            height={62}
+            priority
+            className="nav-brand-logo"
+          />
+        </div>
+        <a href={FREE_CLASS_LINK} className="nav-cta" target="_blank" rel="noopener noreferrer">
+          Join Free Class
         </a>
       </nav>
 
@@ -217,9 +227,7 @@ export default function IeltsReadingLandingPage() {
           </div>
 
           <h1>
-            Conquer
-            <br />
-            <em>IELTS Reading</em>
+            Master <em>IELTS Reading</em>
             <br />
             Score 7.0+
           </h1>
@@ -227,12 +235,17 @@ export default function IeltsReadingLandingPage() {
           <div className="hero-divider" />
 
           <p className="hero-tagline">
-            <strong>১০১টি Passage</strong> ও <strong>১০০০ Vocabulary</strong> — দেশের সেরা বিশেষজ্ঞ
-            শিক্ষকদের সরাসরি গাইডেন্সে আপনার স্বপ্নের Band Score নিশ্চিত করুন।
+            Join free IELTS reading classes with 101 passage practice, vocabulary support, and expert
+            guidance to improve your score with clear daily structure.
           </p>
 
           <div className="hero-actions">
-            <a href="#admission" className="btn-gold">
+            <a
+              href={FREE_CLASS_LINK}
+              className="btn-gold"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <svg
                 width="18"
                 height="18"
@@ -243,7 +256,7 @@ export default function IeltsReadingLandingPage() {
               >
                 <path d="M12 20V4M5 11l7-7 7 7" />
               </svg>
-              Admission নিন
+              Join Free Class
             </a>
             <a href="#features" className="btn-ghost">
               কোর্স Details দেখুন
@@ -469,13 +482,13 @@ export default function IeltsReadingLandingPage() {
       <div className="contact-bar">
         <p className="contact-label">সরাসরি WhatsApp-এ যোগাযোগ করুন</p>
         <a
-          href={`https://wa.me/${WHATSAPP_NUMBER}`}
+          href={FREE_CLASS_LINK}
           className="wa-link"
           target="_blank"
           rel="noopener noreferrer"
         >
           <span className="wa-icon">💬</span>
-          {WHATSAPP_DISPLAY}
+          Join Free Class
         </a>
       </div>
 
