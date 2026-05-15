@@ -200,6 +200,8 @@ export type AnalyticsSettings = {
   googleTagManagerId: string;
   /** Google Ads gtag ID, e.g. AW-11303199437. Empty disables the Ads tag snippet. */
   googleAdsTagId: string;
+  /** Conversion label for “Website lead” (suffix after AW- id), e.g. bMn6CNLT6qgZEM3F5I0q. */
+  googleAdsLeadConversionLabel: string;
   /** `content` value from the Search Console meta tag. Empty disables verification. */
   googleSiteVerification: string;
 };

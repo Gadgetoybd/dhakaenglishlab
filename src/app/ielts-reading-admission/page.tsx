@@ -4,6 +4,8 @@ import { Bricolage_Grotesque, Hind_Siliguri, Playfair_Display } from "next/font/
 import IeltsReadingEffects from "@/components/ielts-reading-effects";
 import IeltsReadingFormCard from "@/components/ielts-reading-form-card";
 import { canonicalMetadata } from "@/lib/canonical-metadata";
+import { getSiteContent } from "@/lib/content-repository";
+import { buildGoogleAdsConversionSendTo } from "@/lib/google-ads-conversion";
 import { pageMetadata, truncateSeoDescription, truncateSeoTitle } from "@/lib/seo-text";
 import "./landing.css";
 
@@ -202,7 +204,12 @@ const PERKS = [
   },
 ];
 
-export default function IeltsReadingLandingPage() {
+export default async function IeltsReadingLandingPage() {
+  const content = await getSiteContent();
+  const googleAdsLeadConversionSendTo = buildGoogleAdsConversionSendTo(
+    content.analytics.googleAdsTagId,
+    content.analytics.googleAdsLeadConversionLabel
+  );
   return (
     <div
       className={`ielts-landing ${playfair.variable} ${bricolage.variable} ${hindSiliguri.variable}`}
@@ -482,7 +489,10 @@ export default function IeltsReadingLandingPage() {
               </div>
             </div>
 
-            <IeltsReadingFormCard whatsappNumber={WHATSAPP_NUMBER} />
+            <IeltsReadingFormCard
+              whatsappNumber={WHATSAPP_NUMBER}
+              googleAdsLeadConversionSendTo={googleAdsLeadConversionSendTo}
+            />
           </div>
         </div>
       </section>

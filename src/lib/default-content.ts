@@ -173,6 +173,7 @@ export const DEFAULT_CONTENT: SiteContent = {
   analytics: {
     googleTagManagerId: "GTM-WLRVJFWZ",
     googleAdsTagId: "AW-11303199437",
+    googleAdsLeadConversionLabel: "bMn6CNLT6qgZEM3F5I0q",
     googleSiteVerification: "g8d4HjY7181CGayVfPVZWyjvZiqsg6RgKosTwROpOjw",
   },
   admission: {

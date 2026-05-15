@@ -173,6 +173,8 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
     analytics: {
       googleTagManagerId: initialContent.analytics?.googleTagManagerId ?? "",
       googleAdsTagId: initialContent.analytics?.googleAdsTagId ?? "",
+      googleAdsLeadConversionLabel:
+        initialContent.analytics?.googleAdsLeadConversionLabel ?? "",
       googleSiteVerification: initialContent.analytics?.googleSiteVerification ?? "",
     },
     admissionPaymentGuide: {
@@ -380,6 +382,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
         analytics: {
           googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
           googleAdsTagId: form.analytics.googleAdsTagId.trim().toUpperCase(),
+          googleAdsLeadConversionLabel: form.analytics.googleAdsLeadConversionLabel.trim(),
           googleSiteVerification: form.analytics.googleSiteVerification.trim(),
         },
         admission: buildAdmissionFromForm(form),
@@ -533,6 +536,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
         analytics: {
           googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
           googleAdsTagId: form.analytics.googleAdsTagId.trim().toUpperCase(),
+          googleAdsLeadConversionLabel: form.analytics.googleAdsLeadConversionLabel.trim(),
           googleSiteVerification: form.analytics.googleSiteVerification.trim(),
         },
         admission: buildAdmissionFromForm(form),
@@ -1723,6 +1727,28 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                           />
                           <span className="text-xs text-[#7b8db5]">
                             From Google Ads → set up tag. Format: AW- followed by digits. Leave empty to disable.
+                          </span>
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Google Ads lead conversion label</span>
+                          <input
+                            value={form.analytics.googleAdsLeadConversionLabel}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                analytics: {
+                                  ...prev.analytics,
+                                  googleAdsLeadConversionLabel: event.target.value,
+                                },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2 font-mono text-sm"
+                            placeholder="bMn6CNLT6qgZEM3F5I0q"
+                            autoComplete="off"
+                          />
+                          <span className="text-xs text-[#7b8db5]">
+                            From the conversion event snippet (suffix after AW- id). Fires on IELTS Reading
+                            admission form success.
                           </span>
                         </label>
                         <label className="grid gap-1 text-sm">

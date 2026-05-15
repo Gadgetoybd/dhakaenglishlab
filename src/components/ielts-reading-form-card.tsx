@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { trackGoogleAdsConversion } from "@/lib/google-ads-conversion";
+import { useEffect, useState } from "react";
 
 /**
  * Client form card for the IELTS Reading landing. Submits to
@@ -86,13 +87,27 @@ type FormErrors = Partial<
   >
 >;
 
-export default function IeltsReadingFormCard({ whatsappNumber }: { whatsappNumber: string }) {
+type Props = {
+  whatsappNumber: string;
+  /** Full send_to value, e.g. AW-11303199437/bMn6CNLT6qgZEM3F5I0q */
+  googleAdsLeadConversionSendTo?: string;
+};
+
+export default function IeltsReadingFormCard({
+  whatsappNumber,
+  googleAdsLeadConversionSendTo = "",
+}: Props) {
   const [state, setState] = useState<FormState>(INITIAL_STATE);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [includePayment, setIncludePayment] = useState(true);
+
+  useEffect(() => {
+    if (!success || !googleAdsLeadConversionSendTo.trim()) return;
+    trackGoogleAdsConversion(googleAdsLeadConversionSendTo);
+  }, [success, googleAdsLeadConversionSendTo]);
 
   const onChange =
     (key: keyof FormState) =>
