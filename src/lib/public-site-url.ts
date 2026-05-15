@@ -14,9 +14,47 @@ function isLoopbackOrigin(url: string): boolean {
   }
 }
 
+/** Vercel deployment hostnames (`*.vercel.app`) — not your public custom domain. */
+function isVercelAppHostname(hostname: string): boolean {
+  return hostname.toLowerCase().endsWith(".vercel.app");
+}
+
+function originFromVercelUrlHost(host: string): string | null {
+  const trimmed = host.trim();
+  if (!trimmed || isLoopbackOrigin(trimmed)) {
+    return null;
+  }
+  return stripTrailingSlash(`https://${trimmed}`);
+}
+
+async function originFromRequestHeaders(): Promise<string | null> {
+  try {
+    const h = await headers();
+    const hostRaw =
+      h.get("x-forwarded-host")?.split(",")[0]?.trim() || h.get("host")?.trim() || "";
+    if (
+      !hostRaw ||
+      /^localhost(:\d+)?$/i.test(hostRaw) ||
+      /^127\.0\.0\.1(:\d+)?$/i.test(hostRaw)
+    ) {
+      return null;
+    }
+    const protoRaw = h.get("x-forwarded-proto")?.split(",")[0]?.trim() || "";
+    const proto =
+      protoRaw === "http" || protoRaw === "https"
+        ? protoRaw
+        : hostRaw.includes("localhost")
+          ? "http"
+          : "https";
+    return stripTrailingSlash(`${proto}://${hostRaw}`);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Site origin without request context (emails, background jobs). Same priority as
- * {@link getPublicSiteOrigin} minus `Host` headers — uses env + `VERCEL_URL` only.
+ * Site origin without request context (emails, build-time sitemap when no Host).
+ * Set `NEXT_PUBLIC_SITE_URL=https://www.dhakaenglishlab.com` on Vercel production.
  */
 export function getPublicSiteOriginSync(): string {
   const envUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -24,9 +62,20 @@ export function getPublicSiteOriginSync(): string {
     return stripTrailingSlash(envUrl);
   }
 
-  const vercelHost = process.env.VERCEL_URL?.trim();
-  if (vercelHost && !isLoopbackOrigin(vercelHost)) {
-    return stripTrailingSlash(`https://${vercelHost}`);
+  const vercelOrigin = originFromVercelUrlHost(process.env.VERCEL_URL ?? "");
+  if (vercelOrigin) {
+    try {
+      const host = new URL(vercelOrigin).hostname;
+      if (!isVercelAppHostname(host)) {
+        return vercelOrigin;
+      }
+    } catch {
+      return vercelOrigin;
+    }
+  }
+
+  if (vercelOrigin) {
+    return vercelOrigin;
   }
 
   if (envUrl) {
@@ -39,10 +88,9 @@ export function getPublicSiteOriginSync(): string {
 /**
  * Canonical site origin (no path, no trailing slash) for metadataBase, OG URLs, sitemap.
  *
- * 1. `NEXT_PUBLIC_SITE_URL` when set and not localhost (explicit production URL).
- * 2. `VERCEL_URL` → `https://…` on Vercel when env site URL missing/wrong.
- * 3. `x-forwarded-host` / `host` from the incoming request (live domain at runtime).
- * 4. Same as {@link getPublicSiteOriginSync} (loopback env or localhost fallback).
+ * 1. `NEXT_PUBLIC_SITE_URL` when set and not localhost (set this on Vercel production).
+ * 2. `x-forwarded-host` / `host` from the incoming request (e.g. www.dhakaenglishlab.com).
+ * 3. `VERCEL_URL` only as a last resort (often `*.vercel.app` — wrong for SEO if used first).
  */
 export async function getPublicSiteOrigin(): Promise<string> {
   const envUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -50,27 +98,14 @@ export async function getPublicSiteOrigin(): Promise<string> {
     return stripTrailingSlash(envUrl);
   }
 
-  const vercelHost = process.env.VERCEL_URL?.trim();
-  if (vercelHost && !isLoopbackOrigin(vercelHost)) {
-    return stripTrailingSlash(`https://${vercelHost}`);
+  const fromRequest = await originFromRequestHeaders();
+  if (fromRequest) {
+    return fromRequest;
   }
 
-  try {
-    const h = await headers();
-    const hostRaw =
-      h.get("x-forwarded-host")?.split(",")[0]?.trim() || h.get("host")?.trim() || "";
-    if (hostRaw && !/^localhost(:\d+)?$/i.test(hostRaw) && !/^127\.0\.0\.1(:\d+)?$/i.test(hostRaw)) {
-      const protoRaw = h.get("x-forwarded-proto")?.split(",")[0]?.trim() || "";
-      const proto =
-        protoRaw === "http" || protoRaw === "https"
-          ? protoRaw
-          : hostRaw.includes("localhost")
-            ? "http"
-            : "https";
-      return stripTrailingSlash(`${proto}://${hostRaw}`);
-    }
-  } catch {
-    // No request context — fall through.
+  const vercelOrigin = originFromVercelUrlHost(process.env.VERCEL_URL ?? "");
+  if (vercelOrigin) {
+    return vercelOrigin;
   }
 
   return getPublicSiteOriginSync();
