@@ -172,6 +172,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
     },
     analytics: {
       googleTagManagerId: initialContent.analytics?.googleTagManagerId ?? "",
+      googleAdsTagId: initialContent.analytics?.googleAdsTagId ?? "",
       googleSiteVerification: initialContent.analytics?.googleSiteVerification ?? "",
     },
     admissionPaymentGuide: {
@@ -378,6 +379,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
         seo: normalizeSeoForSave(form.seo),
         analytics: {
           googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
+          googleAdsTagId: form.analytics.googleAdsTagId.trim().toUpperCase(),
           googleSiteVerification: form.analytics.googleSiteVerification.trim(),
         },
         admission: buildAdmissionFromForm(form),
@@ -530,6 +532,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
         seo: normalizeSeoForSave(form.seo),
         analytics: {
           googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
+          googleAdsTagId: form.analytics.googleAdsTagId.trim().toUpperCase(),
           googleSiteVerification: form.analytics.googleSiteVerification.trim(),
         },
         admission: buildAdmissionFromForm(form),
@@ -1673,11 +1676,10 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                   <div className="space-y-4">
                     <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
                       <div className="mb-3">
-                        <h2 className="text-lg font-semibold">Google Tag Manager &amp; Search Console</h2>
+                        <h2 className="text-lg font-semibold">Google tags &amp; Search Console</h2>
                         <p className="text-sm text-[#6e7b9a]">
-                          GTM loads on every public page. Search Console uses the HTML tag verification meta on the
-                          home layout. Use your container ID (e.g. GTM-XXXXXXX) and the verification string from
-                          Google Search Console.
+                          GTM and the Google Ads tag load on every page. Search Console uses the HTML tag
+                          verification meta on the home layout.
                         </p>
                       </div>
                       <div className="grid gap-3">
@@ -1700,6 +1702,27 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                           />
                           <span className="text-xs text-[#7b8db5]">
                             Leave empty to disable Tag Manager. Format: GTM- followed by letters and numbers.
+                          </span>
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Google Ads tag ID (gtag)</span>
+                          <input
+                            value={form.analytics.googleAdsTagId}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                analytics: {
+                                  ...prev.analytics,
+                                  googleAdsTagId: event.target.value,
+                                },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2 font-mono text-sm"
+                            placeholder="AW-11303199437"
+                            autoComplete="off"
+                          />
+                          <span className="text-xs text-[#7b8db5]">
+                            From Google Ads → set up tag. Format: AW- followed by digits. Leave empty to disable.
                           </span>
                         </label>
                         <label className="grid gap-1 text-sm">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Poppins } from "next/font/google";
+import { GoogleAdsTag } from "@/components/google-ads-tag";
 import { GoogleTagManagerBody, GoogleTagManagerHead } from "@/components/google-tag-manager";
 import { getSiteContent } from "@/lib/content-repository";
 import { absoluteAssetUrl, getPublicSiteOrigin } from "@/lib/public-site-url";
@@ -79,6 +80,7 @@ export default async function RootLayout({
 }>) {
   const content = await getSiteContent();
   const gtmId = content.analytics.googleTagManagerId.trim();
+  const googleAdsTagId = content.analytics.googleAdsTagId.trim();
 
   return (
     <html
@@ -86,9 +88,12 @@ export default async function RootLayout({
       className={`${inter.variable} ${poppins.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        {gtmId ? <GoogleTagManagerHead containerId={gtmId} /> : null}
+        {googleAdsTagId ? <GoogleAdsTag tagId={googleAdsTagId} /> : null}
+      </head>
       <body className="min-h-full bg-[#f4f8ff] text-[#1a2440]" suppressHydrationWarning>
         <GoogleTagManagerBody containerId={gtmId} />
-        {gtmId ? <GoogleTagManagerHead containerId={gtmId} /> : null}
         {children}
       </body>
     </html>

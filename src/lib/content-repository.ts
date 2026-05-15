@@ -26,9 +26,11 @@ function normalizeAnalyticsSettings(
   const gtmCandidate = merged.googleTagManagerId.trim().toUpperCase();
   const googleTagManagerId =
     /^GTM-[A-Z0-9]+$/.test(gtmCandidate) ? gtmCandidate : "";
+  const adsCandidate = merged.googleAdsTagId.trim().toUpperCase();
+  const googleAdsTagId = /^AW-\d+$/.test(adsCandidate) ? adsCandidate : "";
   const verifCandidate = merged.googleSiteVerification.trim();
   const googleSiteVerification = /^[\w-]+$/.test(verifCandidate) ? verifCandidate : "";
-  return { googleTagManagerId, googleSiteVerification };
+  return { googleTagManagerId, googleAdsTagId, googleSiteVerification };
 }
 
 const PAYMENT_METHODS: PaymentMethod[] = ["bkash", "nagad", "upay", "rocket"];

@@ -194,10 +194,12 @@ export type SeoSettings = {
   twitterCard: TwitterCardType;
 };
 
-/** GTM container + Search Console HTML tag token; editable from admin Settings. */
+/** GTM, Google Ads tag, and Search Console; editable from admin Settings. */
 export type AnalyticsSettings = {
   /** e.g. GTM-WLRVJFWZ. Empty disables the GTM snippet. */
   googleTagManagerId: string;
+  /** Google Ads gtag ID, e.g. AW-11303199437. Empty disables the Ads tag snippet. */
+  googleAdsTagId: string;
   /** `content` value from the Search Console meta tag. Empty disables verification. */
   googleSiteVerification: string;
 };
