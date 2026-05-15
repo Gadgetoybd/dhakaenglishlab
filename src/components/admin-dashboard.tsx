@@ -153,6 +153,10 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
       twitterCard:
         initialContent.seo?.twitterCard === "summary" ? "summary" : "summary_large_image",
     },
+    analytics: {
+      googleTagManagerId: initialContent.analytics?.googleTagManagerId ?? "",
+      googleSiteVerification: initialContent.analytics?.googleSiteVerification ?? "",
+    },
   });
 
   const stats = useMemo(() => {
@@ -349,6 +353,10 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
           enabled: form.smtp.enabled,
         },
         seo: normalizeSeoForSave(form.seo),
+        analytics: {
+          googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
+          googleSiteVerification: form.analytics.googleSiteVerification.trim(),
+        },
         reading: {
           pdfUrl:
             form.readingTests.find((item) => item.id === form.activeReadingTestId)?.pdfUrl ||
@@ -481,6 +489,10 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
           enabled: form.smtp.enabled,
         },
         seo: normalizeSeoForSave(form.seo),
+        analytics: {
+          googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
+          googleSiteVerification: form.analytics.googleSiteVerification.trim(),
+        },
         reading: {
           pdfUrl: nextActivePdfUrl,
           activeTestId: nextActive || undefined,
@@ -1619,6 +1631,61 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
 
                 {activeView === "settings" ? (
                   <div className="space-y-4">
+                    <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                      <div className="mb-3">
+                        <h2 className="text-lg font-semibold">Google Tag Manager &amp; Search Console</h2>
+                        <p className="text-sm text-[#6e7b9a]">
+                          GTM loads on every public page. Search Console uses the HTML tag verification meta on the
+                          home layout. Use your container ID (e.g. GTM-XXXXXXX) and the verification string from
+                          Google Search Console.
+                        </p>
+                      </div>
+                      <div className="grid gap-3">
+                        <label className="grid gap-1 text-sm">
+                          <span>Google Tag Manager container ID</span>
+                          <input
+                            value={form.analytics.googleTagManagerId}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                analytics: {
+                                  ...prev.analytics,
+                                  googleTagManagerId: event.target.value,
+                                },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2 font-mono text-sm"
+                            placeholder="GTM-WLRVJFWZ"
+                            autoComplete="off"
+                          />
+                          <span className="text-xs text-[#7b8db5]">
+                            Leave empty to disable Tag Manager. Format: GTM- followed by letters and numbers.
+                          </span>
+                        </label>
+                        <label className="grid gap-1 text-sm">
+                          <span>Google Search Console verification (meta content)</span>
+                          <input
+                            value={form.analytics.googleSiteVerification}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                analytics: {
+                                  ...prev.analytics,
+                                  googleSiteVerification: event.target.value,
+                                },
+                              }))
+                            }
+                            className="rounded-xl border border-[#d8e2f5] px-3 py-2 font-mono text-sm"
+                            placeholder="Paste the content value from the HTML tag"
+                            autoComplete="off"
+                          />
+                          <span className="text-xs text-[#7b8db5]">
+                            Leave empty to remove the verification meta tag.
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+
                     <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
                       <div className="mb-3">
                         <h2 className="text-lg font-semibold">SMTP Settings</h2>

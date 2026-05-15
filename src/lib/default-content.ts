@@ -170,6 +170,10 @@ export const DEFAULT_CONTENT: SiteContent = {
     ogImageUrl: "/logo.png",
     twitterCard: "summary_large_image",
   },
+  analytics: {
+    googleTagManagerId: "GTM-WLRVJFWZ",
+    googleSiteVerification: "g8d4HjY7181CGayVfPVZWyjvZiqsg6RgKosTwROpOjw",
+  },
   reading: {
     pdfUrl: "/reading-tests/cambridge-ielts-18-academic-reading-test-1.pdf",
     activeTestId: "test-1",

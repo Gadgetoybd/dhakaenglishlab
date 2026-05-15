@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Poppins } from "next/font/google";
+import { GoogleTagManagerBody, GoogleTagManagerHead } from "@/components/google-tag-manager";
 import { getSiteContent } from "@/lib/content-repository";
 import "./globals.css";
 import "./home.css";
@@ -40,11 +41,16 @@ export async function generateMetadata(): Promise<Metadata> {
         ? rawOgImage
         : `/${rawOgImage}`;
 
+  const googleSiteVerification = content.analytics.googleSiteVerification.trim();
+
   return {
     metadataBase,
     title,
     description,
     keywords: keywords?.length ? keywords : undefined,
+    ...(googleSiteVerification
+      ? { verification: { google: googleSiteVerification } }
+      : {}),
     icons: {
       icon: [{ url: "/favicon.png", type: "image/png" }],
       shortcut: "/favicon.png",
@@ -71,11 +77,14 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const content = await getSiteContent();
+  const gtmId = content.analytics.googleTagManagerId.trim();
+
   return (
     <html
       lang="en"
@@ -83,6 +92,8 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full bg-[#f4f8ff] text-[#1a2440]" suppressHydrationWarning>
+        <GoogleTagManagerBody containerId={gtmId} />
+        {gtmId ? <GoogleTagManagerHead containerId={gtmId} /> : null}
         {children}
       </body>
     </html>

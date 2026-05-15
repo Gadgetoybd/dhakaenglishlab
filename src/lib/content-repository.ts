@@ -19,10 +19,23 @@ type SiteContentRow = {
 const DEFAULT_ROW_ID = 1;
 const LOCAL_CONTENT_FILE_PATH = getWritableFilePath("site-content.local.json");
 
+function normalizeAnalyticsSettings(
+  partial: Partial<SiteContent["analytics"]> | undefined
+): SiteContent["analytics"] {
+  const merged = { ...DEFAULT_CONTENT.analytics, ...partial };
+  const gtmCandidate = merged.googleTagManagerId.trim().toUpperCase();
+  const googleTagManagerId =
+    /^GTM-[A-Z0-9]+$/.test(gtmCandidate) ? gtmCandidate : "";
+  const verifCandidate = merged.googleSiteVerification.trim();
+  const googleSiteVerification = /^[\w-]+$/.test(verifCandidate) ? verifCandidate : "";
+  return { googleTagManagerId, googleSiteVerification };
+}
+
 /** Strip legacy keys removed from `SiteContent` so old JSON files / DB rows stay valid. */
 function normalizeSiteContent(raw: SiteContent): SiteContent {
   const clone = { ...raw } as SiteContent & { mockTests?: unknown };
   delete clone.mockTests;
+  clone.analytics = normalizeAnalyticsSettings(raw.analytics);
   return clone;
 }
 

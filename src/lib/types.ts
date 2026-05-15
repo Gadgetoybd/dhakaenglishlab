@@ -187,6 +187,14 @@ export type SeoSettings = {
   twitterCard: TwitterCardType;
 };
 
+/** GTM container + Search Console HTML tag token; editable from admin Settings. */
+export type AnalyticsSettings = {
+  /** e.g. GTM-WLRVJFWZ. Empty disables the GTM snippet. */
+  googleTagManagerId: string;
+  /** `content` value from the Search Console meta tag. Empty disables verification. */
+  googleSiteVerification: string;
+};
+
 export type ReadingPdfTest = {
   id: string;
   title: string;
@@ -222,6 +230,7 @@ export type SiteContent = {
   };
   smtp: SmtpSettings;
   seo: SeoSettings;
+  analytics: AnalyticsSettings;
   reading: {
     pdfUrl: string;
     activeTestId?: string;
