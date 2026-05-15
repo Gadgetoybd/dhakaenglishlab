@@ -2,12 +2,25 @@ import AdminChrome from "@/components/admin-chrome";
 import AdminCourseLeadsManager from "@/components/admin-course-leads-manager";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
 import { buildAdminLiveOverview, getAdminSidebarListBundle } from "@/lib/admin-sidebar-overview";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
 import { getSiteContent } from "@/lib/content-repository";
 import { listCourseLeads } from "@/lib/course-lead-repository";
+import { adminPageMetadata } from "@/lib/seo-text";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...(await canonicalMetadata("/admin/course-leads")),
+    ...adminPageMetadata(
+      "Course leads | Admin | Dhaka English Lab",
+      "Review IELTS Reading landing inquiries, optional payments, and follow-up notes. Staff-only admin workspace."
+    ),
+  };
+}
 
 export default async function AdminCourseLeadsPage() {
   const cookieStore = await cookies();

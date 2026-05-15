@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Poppins } from "next/font/google";
 import { GoogleTagManagerBody, GoogleTagManagerHead } from "@/components/google-tag-manager";
 import { getSiteContent } from "@/lib/content-repository";
+import { absoluteAssetUrl, getPublicSiteOrigin } from "@/lib/public-site-url";
+import { truncateSeoDescription, truncateSeoTitle } from "@/lib/seo-text";
 import "./globals.css";
 import "./home.css";
 
@@ -18,29 +20,23 @@ const poppins = Poppins({
 
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getSiteContent();
-  const title = content.seo?.metaTitle?.trim() || content.branding.pageTitle;
-  const description =
-    content.seo?.metaDescription?.trim() || content.branding.metaDescription;
+  const title = truncateSeoTitle(content.seo?.metaTitle?.trim() || content.branding.pageTitle);
+  const description = truncateSeoDescription(
+    content.seo?.metaDescription?.trim() || content.branding.metaDescription
+  );
   const keywords = content.seo?.keywords
     ?.split(",")
     .map((item) => item.trim())
     .filter(Boolean);
 
-  const ogTitle = content.seo?.ogTitle?.trim() || title;
-  const ogDescription = content.seo?.ogDescription?.trim() || description;
+  const ogTitle = truncateSeoTitle(content.seo?.ogTitle?.trim() || title);
+  const ogDescription = truncateSeoDescription(content.seo?.ogDescription?.trim() || description);
   const rawOgImage = content.seo?.ogImageUrl?.trim() || "/logo.png";
   const twitterCard = content.seo?.twitterCard === "summary" ? "summary" : "summary_large_image";
 
-  const siteUrlRaw = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
-  const metadataBase = new URL(siteUrlRaw.endsWith("/") ? siteUrlRaw.slice(0, -1) : siteUrlRaw);
-
-  const ogImage =
-    rawOgImage.startsWith("http://") || rawOgImage.startsWith("https://")
-      ? rawOgImage
-      : rawOgImage.startsWith("/")
-        ? rawOgImage
-        : `/${rawOgImage}`;
-
+  const siteOrigin = await getPublicSiteOrigin();
+  const metadataBase = new URL(siteOrigin);
+  const ogImageAbsolute = absoluteAssetUrl(siteOrigin, rawOgImage);
   const googleSiteVerification = content.analytics.googleSiteVerification.trim();
 
   return {
@@ -60,14 +56,13 @@ export async function generateMetadata(): Promise<Metadata> {
       title: ogTitle,
       description: ogDescription,
       type: "website",
-      url: metadataBase,
-      images: [{ url: ogImage }],
+      images: [{ url: ogImageAbsolute }],
     },
     twitter: {
       card: twitterCard,
       title: ogTitle,
       description: ogDescription,
-      images: [ogImage],
+      images: [ogImageAbsolute],
     },
   };
 }

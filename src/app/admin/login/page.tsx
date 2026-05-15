@@ -1,10 +1,23 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import AdminLoginForm from "@/components/admin-login-form";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
+import { adminPageMetadata } from "@/lib/seo-text";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...(await canonicalMetadata("/admin/login")),
+    ...adminPageMetadata(
+      "Admin login | Dhaka English Lab",
+      "Secure staff login for Dhaka English Lab. Manage live courses, admissions, newsletter data, and reading mocks."
+    ),
+  };
+}
 
 export default async function AdminLoginPage() {
   const cookieStore = await cookies();

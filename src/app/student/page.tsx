@@ -1,13 +1,26 @@
 import StudentDashboardClient from "@/components/student-dashboard-client";
 import { listAdmissionsByStudentEmail } from "@/lib/admission-repository";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
 import { getSiteContent } from "@/lib/content-repository";
 import { listStudentInProgressMockTests, listStudentMockSubmissions } from "@/lib/reading-repository";
+import { adminPageMetadata } from "@/lib/seo-text";
 import { getStudentPublicProfileById } from "@/lib/student-repository";
 import { STUDENT_SESSION_COOKIE, verifyStudentSessionToken } from "@/lib/student-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...(await canonicalMetadata("/student")),
+    ...adminPageMetadata(
+      "Student dashboard | Dhaka English Lab",
+      "Signed-in students: view admissions, reading mock attempts, and in-progress tests. Login required."
+    ),
+  };
+}
 
 export default async function StudentPage() {
   const cookieStore = await cookies();

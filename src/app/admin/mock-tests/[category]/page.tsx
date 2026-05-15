@@ -11,12 +11,34 @@ import {
   MOCK_TEST_CATEGORIES_LIVE,
 } from "@/lib/mock-test-categories";
 import { getSiteContent } from "@/lib/content-repository";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
+import { adminPageMetadata } from "@/lib/seo-text";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ category: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { category: raw } = await params;
+  const path = `/admin/mock-tests/${raw}`;
+  if (!isMockTestCategory(raw)) {
+    return {
+      ...(await canonicalMetadata(path)),
+      ...adminPageMetadata("Mock test admin | Dhaka English Lab", "Manage IELTS-style mock tests and question banks."),
+    };
+  }
+  const label = MOCK_TEST_CATEGORY_LABELS[raw];
+  return {
+    ...(await canonicalMetadata(path)),
+    ...adminPageMetadata(
+      `${label} mock tests | Admin | Dhaka English Lab`,
+      `${MOCK_TEST_CATEGORY_ADMIN_HELP[raw]} Staff-only builder and test list for Dhaka English Lab.`
+    ),
+  };
+}
 
 export default async function AdminMockTestsCategoryPage({ params }: PageProps) {
   const cookieStore = await cookies();

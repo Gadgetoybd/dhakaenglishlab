@@ -148,8 +148,8 @@ export const DEFAULT_CONTENT: SiteContent = {
   contact: {
     title: "Have Questions? Let's Talk",
     description: "We are happy to guide your English learning journey.",
-    email: "hello@dhakaenglishlab.com",
-    phone: "+880 1000-000000",
+    email: "dhakaenglishlab2025@gmail.com",
+    phone: "01976-606160",
     location: "Dhaka, Bangladesh",
   },
   smtp: {
@@ -174,6 +174,14 @@ export const DEFAULT_CONTENT: SiteContent = {
     googleTagManagerId: "GTM-WLRVJFWZ",
     googleSiteVerification: "g8d4HjY7181CGayVfPVZWyjvZiqsg6RgKosTwROpOjw",
   },
+  admission: {
+    paymentGuide: {
+      bkash: { title: "bKash Personal", account: "01727 028296" },
+      nagad: { title: "Nagad Personal", account: "01822-222222" },
+      upay: { title: "Upay Personal", account: "01933-333333" },
+      rocket: { title: "Rocket Personal", account: "01644-444444" },
+    },
+  },
   reading: {
     pdfUrl: "/reading-tests/cambridge-ielts-18-academic-reading-test-1.pdf",
     activeTestId: "test-1",
@@ -196,8 +204,8 @@ export const DEFAULT_CONTENT: SiteContent = {
       { label: "Terms", href: "#" },
     ],
     socialLinks: [
-      { label: "Facebook", href: "#" },
-      { label: "YouTube", href: "#" },
+      { label: "Facebook", href: "https://www.facebook.com/dhakaenglishlab" },
+      { label: "YouTube", href: "https://www.youtube.com/@Dhaka_English_Lab" },
       { label: "Instagram", href: "#" },
       { label: "LinkedIn", href: "#" },
     ],

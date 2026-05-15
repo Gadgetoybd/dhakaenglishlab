@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import type { SmtpSettings } from "@/lib/types";
+import { getPublicSiteOriginSync } from "@/lib/public-site-url";
 
 type MailConfig = {
   host: string;
@@ -76,6 +77,7 @@ export async function sendStudentWelcomeEmail(input: {
 
   const transport = getTransporter(config);
   const safeName = input.fullName.trim() || "Student";
+  const siteOrigin = getPublicSiteOriginSync();
 
   await transport.sendMail({
     from: config.from,
@@ -87,7 +89,7 @@ Welcome to Dhaka English Lab.
 
 Your student account has been created successfully. You can now log in to your student panel and continue your learning journey.
 
-Student panel: ${process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000"}/student/login
+Student panel: ${siteOrigin}/student/login
 
 Best regards,
 Dhaka English Lab Team`,
@@ -100,7 +102,7 @@ Dhaka English Lab Team`,
           You can now log in to your student panel and continue your learning journey.
         </p>
         <p>
-          <a href="${process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000"}/student/login" style="display:inline-block;background:#1f2d57;color:#ffffff;padding:10px 16px;border-radius:8px;text-decoration:none;">
+          <a href="${siteOrigin}/student/login" style="display:inline-block;background:#1f2d57;color:#ffffff;padding:10px 16px;border-radius:8px;text-decoration:none;">
             Go to Student Panel
           </a>
         </p>

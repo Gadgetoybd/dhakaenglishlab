@@ -13,13 +13,6 @@ type Props = {
   initialLiveCourseId?: number;
 };
 
-const PAYMENT_ACCOUNT_GUIDE: Record<PaymentMethod, { title: string; account: string }> = {
-  bkash: { title: "bKash Personal", account: "01711-111111" },
-  nagad: { title: "Nagad Personal", account: "01822-222222" },
-  upay: { title: "Upay Personal", account: "01933-333333" },
-  rocket: { title: "Rocket Personal", account: "01644-444444" },
-};
-
 function applyLiveCourseSelection(
   courseId: string,
   liveCourses: LiveCourse[],
@@ -304,8 +297,8 @@ export default function AdmissionPageClient({
               <div className="payment-guide">
                 <p className="payment-guide-title">Manual payment number</p>
                 <p>
-                  {PAYMENT_ACCOUNT_GUIDE[form.paymentMethod].title}:{" "}
-                  {PAYMENT_ACCOUNT_GUIDE[form.paymentMethod].account}
+                  {content.admission.paymentGuide[form.paymentMethod].title}:{" "}
+                  {content.admission.paymentGuide[form.paymentMethod].account}
                 </p>
               </div>
 

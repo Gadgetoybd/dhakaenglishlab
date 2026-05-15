@@ -1,10 +1,23 @@
 import Link from "next/link";
+import StudentLoginForm from "@/components/student-login-form";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
+import { pageMetadata } from "@/lib/seo-text";
+import { STUDENT_SESSION_COOKIE, verifyStudentSessionToken } from "@/lib/student-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import StudentLoginForm from "@/components/student-login-form";
-import { STUDENT_SESSION_COOKIE, verifyStudentSessionToken } from "@/lib/student-auth";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...(await canonicalMetadata("/student/login")),
+    ...pageMetadata(
+      "Student login | Dhaka English Lab",
+      "Log in to your Dhaka English Lab student account to open your dashboard, mock test history, and course updates."
+    ),
+  };
+}
 
 export default async function StudentLoginPage() {
   const cookieStore = await cookies();

@@ -3,6 +3,8 @@ import Image from "next/image";
 import { Bricolage_Grotesque, Hind_Siliguri, Playfair_Display } from "next/font/google";
 import IeltsReadingEffects from "@/components/ielts-reading-effects";
 import IeltsReadingFormCard from "@/components/ielts-reading-form-card";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
+import { pageMetadata, truncateSeoDescription, truncateSeoTitle } from "@/lib/seo-text";
 import "./landing.css";
 
 const playfair = Playfair_Display({
@@ -27,22 +29,29 @@ const hindSiliguri = Hind_Siliguri({
   display: "swap",
 });
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...(await canonicalMetadata("/ielts-reading-admission")),
+    ...pageMetadata(
+      "IELTS Reading admission | Dhaka English Lab",
+      "IELTS Reading coaching in Dhaka: daily practice, expert support, free demo class, and structured lessons to raise your band score.",
+      {
+        openGraph: {
+          title: truncateSeoTitle("Free IELTS Reading demo | Dhaka English Lab"),
+          description: truncateSeoDescription(
+            "Join a free IELTS Reading demo with PDF notes and recorded support from Dhaka English Lab."
+          ),
+          type: "website",
+        },
+      }
+    ),
+  };
+}
 
 const WHATSAPP_NUMBER = "8801976606160";
 const FREE_CLASS_LINK = "https://chat.whatsapp.com/JmVEzb8ygkF0ZYUit3tWUS?mode=gi_t";
-
-export const metadata: Metadata = {
-  title: "IELTS Reading Admission Open | Dhaka English Lab",
-  description:
-    "Practice IELTS Reading Daily With Expert Teachers And Structured Guidance. Improve IELTS Reading score with 101 passages and vocabulary support.",
-  openGraph: {
-    title: "Join Free IELTS Reading Class | Dhaka English Lab",
-    description:
-      "Free IELTS Reading Demo Class With PDF Notes And Recorded Lecture Support.",
-    type: "website",
-  },
-};
 
 const COURSE_FOCUS = [
   {

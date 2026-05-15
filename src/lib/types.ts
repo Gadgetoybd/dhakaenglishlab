@@ -45,6 +45,13 @@ export type FaqItem = {
 
 export type PaymentMethod = "bkash" | "nagad" | "upay" | "rocket";
 
+/** Manual payment numbers shown on /admission (bKash, Nagad, etc.). */
+export type AdmissionPaymentGuide = Record<PaymentMethod, { title: string; account: string }>;
+
+export type AdmissionSettings = {
+  paymentGuide: AdmissionPaymentGuide;
+};
+
 export type AdmissionStatus =
   | "payment_submitted"
   | "payment_verified"
@@ -231,6 +238,7 @@ export type SiteContent = {
   smtp: SmtpSettings;
   seo: SeoSettings;
   analytics: AnalyticsSettings;
+  admission: AdmissionSettings;
   reading: {
     pdfUrl: string;
     activeTestId?: string;

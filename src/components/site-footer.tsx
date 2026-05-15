@@ -34,11 +34,19 @@ export default function SiteFooter({
           <div>
             <h4>Social</h4>
             <ul>
-              {footer.socialLinks.map((item) => (
-                <li key={item.label}>
-                  <a href={item.href}>{item.label}</a>
-                </li>
-              ))}
+              {footer.socialLinks.map((item) => {
+                const isExternal = /^https?:\/\//i.test(item.href);
+                return (
+                  <li key={item.label}>
+                    <a
+                      href={item.href}
+                      {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>

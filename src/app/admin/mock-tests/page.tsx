@@ -9,10 +9,23 @@ import {
   isMockTestCategoryLive,
 } from "@/lib/mock-test-categories";
 import { getSiteContent } from "@/lib/content-repository";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
+import { adminPageMetadata } from "@/lib/seo-text";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...(await canonicalMetadata("/admin/mock-tests")),
+    ...adminPageMetadata(
+      "Mock tests overview | Admin | Dhaka English Lab",
+      "Admin hub for IELTS-style mock tests by skill: reading, listening, writing, and speaking — open the live builder."
+    ),
+  };
+}
 
 export default async function AdminMockTestsOverviewPage() {
   const cookieStore = await cookies();

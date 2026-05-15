@@ -9,6 +9,7 @@ import type {
   AdmissionStatus,
   LiveCourse,
   NewsletterSubscriptionRecord,
+  PaymentMethod,
   SeoSettings,
   SiteContent,
   StudentRegistrationRecord,
@@ -57,6 +58,21 @@ function normalizeSeoForSave(seo: {
   };
 }
 
+const ADMISSION_PAYMENT_METHODS: PaymentMethod[] = ["bkash", "nagad", "upay", "rocket"];
+
+function buildAdmissionFromForm(form: {
+  admissionPaymentGuide: SiteContent["admission"]["paymentGuide"];
+}): SiteContent["admission"] {
+  const paymentGuide = { ...form.admissionPaymentGuide };
+  for (const m of ADMISSION_PAYMENT_METHODS) {
+    paymentGuide[m] = {
+      title: form.admissionPaymentGuide[m].title.trim(),
+      account: form.admissionPaymentGuide[m].account.trim(),
+    };
+  }
+  return { paymentGuide };
+}
+
 function statusLabel(status: AdmissionStatus) {
   if (status === "payment_submitted") return "Payment Submitted";
   if (status === "payment_verified") return "Payment Verified";
@@ -83,6 +99,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
   );
   const [newsletterStatus, setNewsletterStatus] = useState("Loading newsletter subscribers...");
   const [pdfStatus, setPdfStatus] = useState("");
+  const [persistMergeStatus, setPersistMergeStatus] = useState("");
   const [smtpTestEmail, setSmtpTestEmail] = useState("");
   const [smtpTestStatus, setSmtpTestStatus] = useState("");
   const [isTestingSmtp, setIsTestingSmtp] = useState(false);
@@ -156,6 +173,12 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
     analytics: {
       googleTagManagerId: initialContent.analytics?.googleTagManagerId ?? "",
       googleSiteVerification: initialContent.analytics?.googleSiteVerification ?? "",
+    },
+    admissionPaymentGuide: {
+      bkash: { ...initialContent.admission.paymentGuide.bkash },
+      nagad: { ...initialContent.admission.paymentGuide.nagad },
+      upay: { ...initialContent.admission.paymentGuide.upay },
+      rocket: { ...initialContent.admission.paymentGuide.rocket },
     },
   });
 
@@ -357,6 +380,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
           googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
           googleSiteVerification: form.analytics.googleSiteVerification.trim(),
         },
+        admission: buildAdmissionFromForm(form),
         reading: {
           pdfUrl:
             form.readingTests.find((item) => item.id === form.activeReadingTestId)?.pdfUrl ||
@@ -459,6 +483,21 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
     router.refresh();
   };
 
+  const onPersistMergedSiteContent = async () => {
+    setPersistMergeStatus("Saving merged site content to database…");
+    try {
+      const res = await fetch("/api/admin/site-content/persist-merge", { method: "POST" });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Request failed.");
+      }
+      setPersistMergeStatus("Database updated. Refreshing…");
+      router.refresh();
+    } catch (error) {
+      setPersistMergeStatus(error instanceof Error ? error.message : "Failed to persist.");
+    }
+  };
+
   const removeReadingTest = async (id: string) => {
     const target = form.readingTests.find((item) => item.id === id);
     if (!target) return;
@@ -493,6 +532,7 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
           googleTagManagerId: form.analytics.googleTagManagerId.trim().toUpperCase(),
           googleSiteVerification: form.analytics.googleSiteVerification.trim(),
         },
+        admission: buildAdmissionFromForm(form),
         reading: {
           pdfUrl: nextActivePdfUrl,
           activeTestId: nextActive || undefined,
@@ -1688,6 +1728,66 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
 
                     <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
                       <div className="mb-3">
+                        <h2 className="text-lg font-semibold">Admission page — manual payment numbers</h2>
+                        <p className="text-sm text-[#6e7b9a]">
+                          These appear on the public{" "}
+                          <Link href="/admission" className="font-medium text-[#1f2d57] underline">
+                            /admission
+                          </Link>{" "}
+                          form. Saved with site content in the database.
+                        </p>
+                      </div>
+                      <div className="grid gap-4">
+                        {ADMISSION_PAYMENT_METHODS.map((method) => (
+                          <div
+                            key={method}
+                            className="grid gap-2 rounded-xl border border-[#e8edf7] p-3 md:grid-cols-2"
+                          >
+                            <label className="grid gap-1 text-sm">
+                              <span className="font-medium capitalize">{method} — label</span>
+                              <input
+                                value={form.admissionPaymentGuide[method].title}
+                                onChange={(event) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    admissionPaymentGuide: {
+                                      ...prev.admissionPaymentGuide,
+                                      [method]: {
+                                        ...prev.admissionPaymentGuide[method],
+                                        title: event.target.value,
+                                      },
+                                    },
+                                  }))
+                                }
+                                className="rounded-xl border border-[#d8e2f5] px-3 py-2"
+                              />
+                            </label>
+                            <label className="grid gap-1 text-sm">
+                              <span className="font-medium capitalize">{method} — account number</span>
+                              <input
+                                value={form.admissionPaymentGuide[method].account}
+                                onChange={(event) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    admissionPaymentGuide: {
+                                      ...prev.admissionPaymentGuide,
+                                      [method]: {
+                                        ...prev.admissionPaymentGuide[method],
+                                        account: event.target.value,
+                                      },
+                                    },
+                                  }))
+                                }
+                                className="rounded-xl border border-[#d8e2f5] px-3 py-2 font-mono text-sm"
+                              />
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#dce5f5] bg-white p-5 shadow-sm">
+                      <div className="mb-3">
                         <h2 className="text-lg font-semibold">SMTP Settings</h2>
                         <p className="text-sm text-[#6e7b9a]">
                           Configure your mail server for student notifications and newsletter features.
@@ -1927,6 +2027,23 @@ export default function AdminDashboard({ initialContent }: AdminDashboardProps) 
                           </label>
                         </div>
                       </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#c8daf5] bg-[#f8fbff] p-5 shadow-sm">
+                      <h3 className="text-base font-semibold text-[#1f2d57]">Database — safe full merge</h3>
+                      <p className="mt-1 text-sm text-[#6e7b9a]">
+                        Re-saves the current merged site document (your database values plus any new default
+                        fields from app updates) to Supabase. Does not delete your custom text; use after a
+                        deploy if you want new fields written to the database without editing the form.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void onPersistMergedSiteContent()}
+                        className="mt-3 cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-4 py-2 text-sm font-medium text-[#1f2d57]"
+                      >
+                        Persist merged content to database
+                      </button>
+                      <p className="mt-2 text-sm text-[#6e7b9a]">{persistMergeStatus}</p>
                     </div>
                   </div>
                 ) : null}

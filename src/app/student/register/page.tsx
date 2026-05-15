@@ -1,10 +1,23 @@
 import Link from "next/link";
+import StudentRegisterForm from "@/components/student-register-form";
+import { canonicalMetadata } from "@/lib/canonical-metadata";
+import { pageMetadata } from "@/lib/seo-text";
+import { STUDENT_SESSION_COOKIE, verifyStudentSessionToken } from "@/lib/student-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import StudentRegisterForm from "@/components/student-register-form";
-import { STUDENT_SESSION_COOKIE, verifyStudentSessionToken } from "@/lib/student-auth";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...(await canonicalMetadata("/student/register")),
+    ...pageMetadata(
+      "Student registration | Dhaka English Lab",
+      "Create a free student account for Dhaka English Lab to track IELTS reading mocks, results, and course messages."
+    ),
+  };
+}
 
 export default async function StudentRegisterPage() {
   const cookieStore = await cookies();

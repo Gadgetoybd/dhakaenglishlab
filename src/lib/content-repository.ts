@@ -1,7 +1,7 @@
 import { DEFAULT_CONTENT } from "@/lib/default-content";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getWritableFilePath } from "@/lib/writable-data-dir";
-import type { SiteContent } from "@/lib/types";
+import type { PaymentMethod, SiteContent } from "@/lib/types";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { mkdir, readFile, writeFile } from "fs/promises";
@@ -31,11 +31,28 @@ function normalizeAnalyticsSettings(
   return { googleTagManagerId, googleSiteVerification };
 }
 
+const PAYMENT_METHODS: PaymentMethod[] = ["bkash", "nagad", "upay", "rocket"];
+
+function normalizeAdmission(raw: SiteContent["admission"] | undefined): SiteContent["admission"] {
+  const base = DEFAULT_CONTENT.admission.paymentGuide;
+  const partial = raw?.paymentGuide;
+  const paymentGuide = { ...base };
+  for (const m of PAYMENT_METHODS) {
+    const row = partial?.[m];
+    paymentGuide[m] = {
+      title: (row?.title ?? base[m].title).trim() || base[m].title,
+      account: (row?.account ?? base[m].account).trim() || base[m].account,
+    };
+  }
+  return { paymentGuide };
+}
+
 /** Strip legacy keys removed from `SiteContent` so old JSON files / DB rows stay valid. */
 function normalizeSiteContent(raw: SiteContent): SiteContent {
   const clone = { ...raw } as SiteContent & { mockTests?: unknown };
   delete clone.mockTests;
   clone.analytics = normalizeAnalyticsSettings(raw.analytics);
+  clone.admission = normalizeAdmission(raw.admission);
   return clone;
 }
 
