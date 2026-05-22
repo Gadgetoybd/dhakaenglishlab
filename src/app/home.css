@@ -6,6 +6,12 @@
   --primary: #1f2d57;
   --secondary: #c6a157;
   --primary-soft: #eaf2ff;
+  --mock-test-gold: #c7a762;
+  --mock-test-bg: color-mix(in srgb, var(--mock-test-gold) 22%, #ffffff);
+  --mock-test-body-font-size: 18px;
+  --mock-test-body-font-family: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu,
+    Cantarell, "Helvetica Neue", sans-serif;
+  --mock-test-body-line-height: 1.5;
   --border: #d8e4fa;
   --shadow: 0 12px 28px rgba(27, 54, 104, 0.09);
   --hero-gradient: linear-gradient(135deg, #1f2d57 0%, #2f467c 100%);
@@ -84,9 +90,47 @@ a {
 
 /* Full-width band per section (solid inside each block — no mid-section seams) */
 #home {
-  background: var(--section-home-bg);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #0f1728;
+  background-image: url("/images/hero-team-bg.png");
+  background-size: cover;
+  background-position: center right;
+  background-repeat: no-repeat;
   padding-top: 8rem;
   padding-bottom: 8rem;
+}
+
+#home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    105deg,
+    rgba(238, 244, 255, 0.94) 0%,
+    rgba(230, 238, 252, 0.82) 38%,
+    rgba(223, 232, 248, 0.55) 58%,
+    rgba(15, 23, 40, 0.25) 78%,
+    rgba(8, 12, 22, 0.45) 100%
+  );
+  pointer-events: none;
+}
+
+#home .container {
+  position: relative;
+  z-index: 1;
+}
+
+body.dark #home::before {
+  background: linear-gradient(
+    105deg,
+    rgba(20, 31, 54, 0.92) 0%,
+    rgba(15, 23, 40, 0.78) 42%,
+    rgba(11, 18, 32, 0.55) 62%,
+    rgba(8, 12, 22, 0.35) 100%
+  );
 }
 
 /* Hero copy + badges + focus card: same sans stack (fixes stray serif / system font) */
@@ -1550,7 +1594,7 @@ body.dark .hero-card-top h3 {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
 }
 
 .reading-passage-panel,
@@ -1560,6 +1604,188 @@ body.dark .hero-card-top h3 {
   background: #fff;
   box-shadow: 0 4px 14px rgba(22, 30, 50, 0.05);
   overflow: hidden;
+}
+
+.reading-test-page .reading-exam-grid {
+  --reading-exam-height: clamp(600px, calc(100vh - 180px), 920px);
+  height: var(--reading-exam-height);
+  min-height: var(--reading-exam-height);
+}
+
+/* Mock: Passage + Questions on top; Part / question strip below both */
+.reading-test-page .mock-test-exam-layout {
+  --reading-exam-height: clamp(600px, calc(100vh - 180px), 920px);
+  display: flex;
+  flex-direction: column;
+  height: var(--reading-exam-height);
+  min-height: var(--reading-exam-height);
+  max-height: var(--reading-exam-height);
+  overflow: hidden;
+  gap: 0.65rem;
+}
+
+.reading-test-page .mock-test-exam-layout .mock-test-exam-main {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.mock-test-resizable-split {
+  display: flex;
+  flex: 1 1 0;
+  align-items: stretch;
+  min-height: 0;
+  width: 100%;
+  gap: 0;
+}
+
+.mock-test-resizable-split__left,
+.mock-test-resizable-split__right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.mock-test-resizable-split__left {
+  flex-shrink: 0;
+}
+
+.mock-test-resizable-split__right {
+  flex: 1 1 0;
+}
+
+.mock-test-resizable-split__left > .reading-passage-panel,
+.mock-test-resizable-split__right > .reading-quiz-panel {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+}
+
+.mock-test-resizable-split__handle {
+  position: relative;
+  flex: 0 0 16px;
+  width: 16px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: transparent;
+  border: 0;
+  z-index: 2;
+}
+
+.mock-test-resizable-split__handle::before,
+.mock-test-resizable-split__handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: #9aa3b2;
+  pointer-events: none;
+}
+
+.mock-test-resizable-split__handle::before {
+  top: 0;
+  bottom: calc(50% + 0.8rem);
+}
+
+.mock-test-resizable-split__handle::after {
+  top: calc(50% + 0.8rem);
+  bottom: 0;
+}
+
+.mock-test-resizable-split__handle:hover::before,
+.mock-test-resizable-split__handle:hover::after,
+.mock-test-resizable-split--dragging .mock-test-resizable-split__handle::before,
+.mock-test-resizable-split--dragging .mock-test-resizable-split__handle::after {
+  background: #6b7280;
+}
+
+.mock-test-resizable-split__grip {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 1.45rem;
+  border: 2px solid #111827;
+  border-radius: 0;
+  background: #fff;
+  color: #111827;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.mock-test-resizable-split__grip-icon {
+  display: block;
+  width: 1.125rem;
+  height: auto;
+}
+
+body.mock-test-resize-dragging {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+body.mock-test-resize-dragging * {
+  cursor: col-resize !important;
+}
+
+.reading-test-page .mock-test-part-nav-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 100%;
+  border: 1px solid #d7dce7;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(22, 30, 50, 0.05);
+  overflow: hidden;
+}
+
+.reading-test-page .mock-test-part-nav-bar .mock-test-part-nav {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reading-test-page .reading-passage-panel,
+.reading-test-page .reading-quiz-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+}
+
+.reading-test-page .reading-panel-scroll,
+.reading-test-page .reading-question-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reading-test-page .reading-quiz-panel {
+  position: static;
+  top: auto;
+}
+
+.reading-test-page .reading-passage-panel > :not(.reading-panel-scroll),
+.reading-test-page .reading-quiz-panel > :not(.reading-question-list) {
+  flex-shrink: 0;
 }
 
 .reading-panel-head {
@@ -1606,6 +1832,10 @@ body.dark .hero-card-top h3 {
   padding: 0.8rem;
 }
 
+.reading-test-page .reading-question-list {
+  max-height: none;
+}
+
 .reading-question-card {
   border: 1px solid #e3e8f2;
   border-radius: 0.6rem;
@@ -1618,6 +1848,38 @@ body.dark .hero-card-top h3 {
   font-size: 0.88rem;
   font-weight: 700;
   color: #1a2440;
+}
+
+.mock-test-question-text {
+  margin: 0;
+  font-size: var(--mock-test-body-font-size);
+  font-style: italic;
+  font-weight: 400;
+  font-family: var(--mock-test-body-font-family);
+  line-height: var(--mock-test-body-line-height);
+}
+
+.mock-test-option-list .reading-option-item {
+  font-size: var(--mock-test-body-font-size);
+  font-family: var(--mock-test-body-font-family);
+  line-height: var(--mock-test-body-line-height);
+  padding: 0.55rem 0.65rem;
+}
+
+.mock-test-option-list .reading-option-letter {
+  font-size: inherit;
+}
+
+.mock-test-option-list .reading-option-item input[type="radio"] {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.3rem;
+}
+
+.mock-test-answer-field {
+  font-size: var(--mock-test-body-font-size);
+  font-family: var(--mock-test-body-font-family);
+  line-height: var(--mock-test-body-line-height);
 }
 
 .reading-option-list {
@@ -1641,6 +1903,20 @@ body.dark .hero-card-top h3 {
 .reading-option-item:hover {
   border-color: #b6c3db;
   background: #f9fbff;
+}
+
+.reading-option-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.reading-option-letter {
+  flex-shrink: 0;
+  font-weight: 700;
+  min-width: 1.1rem;
 }
 
 .reading-option-correct {
@@ -1872,6 +2148,463 @@ body.dark .hero-card-top h3 {
   color: #1a2440;
 }
 
+.reading-panel-head h3.mock-test-passage-heading {
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 700;
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  line-height: 1.3;
+  color: #1b253d;
+}
+
+.mock-test-passage,
+.mock-test-passage .whitespace-pre-wrap,
+.mock-test-passage .mock-passage-highlight-root {
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 400;
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  line-height: 1.6;
+}
+
+.mock-passage-highlight-root {
+  cursor: text;
+  user-select: text;
+}
+
+.mock-passage-hl {
+  padding: 0.05em 0;
+  border-radius: 2px;
+  color: inherit;
+}
+
+.mock-passage-hl--yellow {
+  background: #ffe566;
+}
+
+.mock-passage-hl--green {
+  background: #b8f5c8;
+}
+
+.mock-passage-hl--pink {
+  background: #ffc8e0;
+}
+
+.mock-passage-hl--has-note,
+.mock-passage-note-text {
+  border-bottom: 2px dotted #5b6b8a;
+}
+
+.mock-passage-note-text {
+  background: #f0f4ff;
+  border-radius: 2px;
+}
+
+.mock-passage-note-marker {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.15rem;
+  vertical-align: super;
+  color: #3d4f6f;
+  line-height: 1;
+}
+
+.mock-passage-highlight-action--note {
+  gap: 0.3rem;
+}
+
+.mock-passage-highlight-action--note:hover {
+  background: #f0f4ff;
+  border-color: #8aa4d4;
+}
+
+.mock-passage-note-editor {
+  width: min(18rem, calc(100vw - 2rem));
+  padding: 0.65rem 0.75rem;
+  background: #fff;
+  border: 1px solid #d4dae6;
+  border-radius: 0.5rem;
+  box-shadow: 0 6px 20px rgba(26, 36, 64, 0.15);
+}
+
+.mock-passage-note-editor-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1a2440;
+}
+
+.mock-passage-note-editor-input {
+  display: block;
+  width: 100%;
+  min-height: 5rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid #d4dae6;
+  border-radius: 0.35rem;
+  font-size: 0.9rem;
+  font-family: inherit;
+  line-height: 1.45;
+  color: #1a2440;
+  resize: vertical;
+}
+
+.mock-passage-note-editor-input:focus {
+  outline: 2px solid color-mix(in oklab, var(--primary) 35%, transparent);
+  border-color: var(--primary);
+}
+
+.mock-passage-note-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.mock-passage-note-editor-btn {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #d4dae6;
+  border-radius: 0.35rem;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1a2440;
+  cursor: pointer;
+}
+
+.mock-passage-note-editor-btn:hover {
+  background: #f4f6fa;
+}
+
+.mock-passage-note-editor-btn--primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.mock-passage-note-editor-btn--primary:hover {
+  filter: brightness(1.05);
+}
+
+.mock-passage-highlight-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.55rem;
+  background: #fff;
+  border: 1px solid #d4dae6;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 14px rgba(26, 36, 64, 0.12);
+}
+
+.mock-passage-highlight-toolbar-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #4a5568;
+  margin-right: 0.1rem;
+  white-space: nowrap;
+}
+
+.mock-passage-highlight-toolbar-divider {
+  width: 1px;
+  height: 1.5rem;
+  background: #d4dae6;
+  margin: 0 0.15rem;
+}
+
+.mock-passage-highlight-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2rem;
+  padding: 0 0.65rem;
+  border: 1px solid #d4dae6;
+  border-radius: 0.35rem;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1a2440;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mock-passage-highlight-action--remove:not(:disabled):hover {
+  background: #fff5f5;
+  border-color: #e57373;
+  color: #b71c1c;
+}
+
+.mock-passage-highlight-action--disabled,
+.mock-passage-highlight-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mock-passage-highlight-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid #d4dae6;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: #1a2440;
+  cursor: pointer;
+}
+
+.mock-passage-highlight-btn:hover {
+  background: #f4f6fa;
+  border-color: #b8c0d4;
+}
+
+.mock-passage-highlight-swatch {
+  display: block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 2px;
+  border: 1px solid rgba(26, 36, 64, 0.15);
+}
+
+.mock-passage-highlight-swatch--yellow {
+  background: #ffe566;
+}
+
+.mock-passage-highlight-swatch--green {
+  background: #7ee09a;
+}
+
+.mock-passage-highlight-swatch--pink {
+  background: #ff9ec4;
+}
+
+.reading-fullpage-toolbar.mock-test-toolbar {
+  background: var(--mock-test-bg);
+  border: 1px solid color-mix(in oklab, var(--mock-test-gold) 38%, var(--border));
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--mock-test-gold) 18%, transparent);
+}
+
+.mock-test-toolbar .eyebrow {
+  color: var(--primary);
+}
+
+.mock-test-stopwatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0.25rem;
+  line-height: 1;
+}
+
+.mock-test-stopwatch-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.mock-test-stopwatch-icon svg {
+  display: block;
+}
+
+.mock-test-stopwatch-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  color: #111827;
+  letter-spacing: 0.02em;
+}
+
+.mock-test-part-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+  align-items: stretch;
+  width: 100%;
+}
+
+.mock-test-part-panel {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid #d4dae6;
+  border-radius: 0.25rem;
+  background: #fff;
+  overflow: hidden;
+}
+
+.mock-test-part-panel--active {
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
+  max-width: none;
+  overflow: visible;
+  border-color: #e8a0a4;
+  box-shadow: inset 0 0 0 1px #e8a0a4;
+}
+
+.mock-test-part-panel-inner {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.5rem;
+  width: max-content;
+  max-width: none;
+}
+
+.mock-test-part-label {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #1b253d;
+  white-space: nowrap;
+}
+
+.mock-test-part-numbers {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.mock-test-part-empty {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: #6e7b9a;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.mock-test-part-qbtn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  max-width: 2rem;
+  padding: 0;
+  border: 1px solid #1a1a1a;
+  border-radius: 0.15rem;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1a1a1a;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.mock-test-part-qbtn:hover {
+  background: #f4f6fa;
+  color: #1a1a1a;
+  border-color: #1a1a1a;
+}
+
+.mock-test-part-qbtn--active {
+  background: #4a4a4a;
+  color: #fff;
+  border-color: #4a4a4a;
+}
+
+.mock-test-part-qbtn--active:hover {
+  background: #5c5c5c;
+  color: #fff;
+  border-color: #5c5c5c;
+}
+
+.mock-test-part-qbtn--correct {
+  border-color: #059669;
+}
+
+.mock-test-part-qbtn--wrong {
+  border-color: #e11d48;
+}
+
+.mock-test-part-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  white-space: nowrap;
+  min-height: 2.85rem;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 0.88rem;
+  text-align: center;
+  cursor: pointer;
+  color: #1b253d;
+  line-height: 1.25;
+}
+
+.mock-test-part-summary:hover {
+  background: #f8fafc;
+}
+
+body.dark .reading-fullpage-toolbar.mock-test-toolbar {
+  background: color-mix(in srgb, var(--mock-test-gold) 18%, var(--surface));
+  border-color: color-mix(in oklab, var(--mock-test-gold) 32%, var(--border));
+}
+
+/* Mock tests catalog page — layout like design reference (no title backgrounds) */
+.reading-catalog-page.mock-tests-catalog {
+  background: linear-gradient(168deg, #dfe8f8 0%, #edf3ff 42%, #f7faff 100%);
+  min-height: calc(100vh - 90px);
+}
+
+.reading-catalog-page.mock-tests-catalog .reading-catalog-head h2.mock-test-page-title {
+  margin: 0.2rem 0 0;
+  font-size: clamp(1.5rem, 3vw, 2.15rem);
+  font-weight: 700;
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  line-height: 1.2;
+  color: var(--primary);
+}
+
+.reading-catalog-page.mock-tests-catalog .reading-test-card {
+  background: #ffffff;
+  border: 1px solid color-mix(in oklab, var(--primary) 14%, var(--border));
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 24px rgba(24, 42, 78, 0.09);
+}
+
+.reading-catalog-page.mock-tests-catalog .reading-test-card h3.mock-test-card-title {
+  margin: 0;
+  font-size: 22px;
+  font-style: normal;
+  font-weight: 600;
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  line-height: 1.25;
+  color: var(--primary);
+}
+
+.reading-test-card h3.mock-test-card-title,
+.reading-fullpage-title h1.mock-test-title {
+  font-size: 22px;
+  font-style: normal;
+  font-weight: 600;
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  line-height: 1.25;
+  color: var(--primary);
+}
+
+.reading-test-card h3.mock-test-card-title {
+  margin: 0;
+}
+
+.reading-fullpage-title h1.mock-test-title {
+  margin: 0.2rem 0 0;
+}
+
 .reading-fullpage-actions {
   display: flex;
   align-items: center;
@@ -1902,9 +2635,6 @@ body.dark .hero-card-top h3 {
   min-height: 780px;
 }
 
-.reading-test-page .reading-question-list {
-  max-height: calc(100vh - 220px);
-}
 
 .reading-exam-grid.pdf-focus {
   grid-template-columns: 1fr;
@@ -1984,6 +2714,11 @@ body.dark .hero-card-top h3 {
     position: static;
   }
 
+  .reading-test-page .reading-passage-panel,
+  .reading-test-page .reading-quiz-panel {
+    min-height: 0;
+  }
+
   .reading-question-list {
     max-height: none;
   }
@@ -2016,9 +2751,6 @@ body.dark .hero-card-top h3 {
     min-height: 700px;
   }
 
-  .reading-test-page .reading-question-list {
-    max-height: none;
-  }
 }
 
 @media (max-width: 520px) {

@@ -2,6 +2,12 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+
+const ReadingAdPopup = dynamic(
+  () => import("@/components/reading-ad-popup").then((m) => m.ReadingAdPopup),
+  { ssr: false }
+);
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import { getHeaderLinks } from "@/lib/site-navigation";
@@ -571,6 +577,8 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
           </div>
         </section>
       </main>
+
+      <ReadingAdPopup />
 
       <SiteFooter footer={content.footer} whatsappNumber={content.branding.whatsappNumber} />
     </>

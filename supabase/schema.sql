@@ -171,6 +171,17 @@ create index if not exists reading_tests_published_idx
 create index if not exists reading_tests_mock_category_idx
   on public.reading_tests (mock_category, created_at desc);
 
+alter table public.reading_tests add column if not exists time_limit_minutes int default 60;
+
+update public.reading_tests set time_limit_minutes = 60 where time_limit_minutes is null;
+
+alter table public.reading_tests alter column time_limit_minutes set default 60;
+alter table public.reading_tests alter column time_limit_minutes set not null;
+
+alter table public.reading_tests drop constraint if exists reading_tests_time_limit_minutes_chk;
+alter table public.reading_tests add constraint reading_tests_time_limit_minutes_chk
+  check (time_limit_minutes >= 1 and time_limit_minutes <= 180);
+
 drop trigger if exists trg_reading_tests_updated_at on public.reading_tests;
 create trigger trg_reading_tests_updated_at
 before update on public.reading_tests
@@ -292,10 +303,16 @@ create table if not exists public.reading_student_mock_submissions (
   test_id uuid not null references public.reading_tests (id) on delete cascade,
   correct_count int not null,
   total int not null,
+  time_taken_seconds int,
   constraint reading_student_mock_submissions_counts_chk check (
     correct_count >= 0 and total > 0 and correct_count <= total
+  ),
+  constraint reading_student_mock_submissions_time_chk check (
+    time_taken_seconds is null or (time_taken_seconds >= 0 and time_taken_seconds <= 10800)
   )
 );
+
+alter table public.reading_student_mock_submissions add column if not exists time_taken_seconds int;
 
 create index if not exists reading_student_mock_submissions_user_created_idx
   on public.reading_student_mock_submissions (user_id, created_at desc);

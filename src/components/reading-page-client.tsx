@@ -1,8 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+
+const ReadingAdPopup = dynamic(
+  () => import("@/components/reading-ad-popup").then((m) => m.ReadingAdPopup),
+  { ssr: false }
+);
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import { getHeaderLinks } from "@/lib/site-navigation";
@@ -18,18 +23,9 @@ export default function ReadingPageClient({ content, studentLoggedIn = false }: 
     if (typeof window === "undefined") return false;
     return localStorage.getItem("del-theme") === "dark";
   });
-  const [showReadingAdPopup, setShowReadingAdPopup] = useState(false);
-
   useEffect(() => {
     document.body.classList.toggle("dark", isDark);
   }, [isDark]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setShowReadingAdPopup(true);
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
@@ -107,33 +103,7 @@ export default function ReadingPageClient({ content, studentLoggedIn = false }: 
         </section>
       </main>
 
-      {showReadingAdPopup ? (
-        <div className="reading-ad-popup-overlay" role="dialog" aria-modal="true" aria-label="Reading class ad">
-          <div className="reading-ad-popup-card">
-            <button
-              type="button"
-              className="reading-ad-popup-close"
-              aria-label="Close ad popup"
-              onClick={() => setShowReadingAdPopup(false)}
-            >
-              ×
-            </button>
-            <a
-              href="https://chat.whatsapp.com/JmVEzb8ygkF0ZYUit3tWUS?mode=gi_t"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Image
-                src="/ads/reading-free-class-ad.png"
-                alt="Free reading class advertisement"
-                width={736}
-                height={996}
-                className="reading-ad-popup-image"
-              />
-            </a>
-          </div>
-        </div>
-      ) : null}
+      <ReadingAdPopup />
 
       <SiteFooter
         footer={content.footer}

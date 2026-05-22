@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ReadingResultsModal } from "@/components/reading-results-modal";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
+import { formatTimeTaken } from "@/lib/mock-test-timer";
 import { getHeaderLinks } from "@/lib/site-navigation";
 import { skillTracksForDisplay } from "@/lib/skill-tracks";
 import type {
@@ -436,6 +437,9 @@ export default function StudentDashboardClient({
                               <p className="student-task-title">{row.test_title}</p>
                               <p className="student-task-due">
                                 {when} · {row.correct_count}/{row.total} correct ({pct}%)
+                                {row.time_taken_seconds != null
+                                  ? ` · ${formatTimeTaken(row.time_taken_seconds)}`
+                                  : ""}
                               </p>
                             </div>
                             <button

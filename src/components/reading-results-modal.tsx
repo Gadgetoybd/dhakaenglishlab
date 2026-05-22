@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import type { ReadingQuestionPublic, ReadingReviewItem } from "@/lib/reading-db-types";
+import { formatTimeTaken } from "@/lib/mock-test-timer";
 import { formatAnswerForReviewDisplay } from "@/lib/reading-question-ui";
 
 export function ReadingResultsModal({
@@ -13,6 +14,7 @@ export function ReadingResultsModal({
   questions,
   correctCount,
   total,
+  timeTakenSeconds,
   retaking,
   opaqueBackdrop,
 }: {
@@ -24,6 +26,8 @@ export function ReadingResultsModal({
   questions: ReadingQuestionPublic[];
   correctCount: number;
   total: number;
+  /** Elapsed time on submit (mock tests). */
+  timeTakenSeconds?: number | null;
   retaking: boolean;
   /** Stronger dim when the page body is hidden (e.g. dashboard-only popup). */
   opaqueBackdrop?: boolean;
@@ -67,6 +71,12 @@ export function ReadingResultsModal({
             <span className="text-base font-semibold text-[#5b6877] dark:text-[#9aa5b8]">/ {total} correct</span>
             <span className="ml-2 text-base font-medium text-[#5b6877] dark:text-[#9aa5b8]">({pct}%)</span>
           </p>
+          {timeTakenSeconds != null ? (
+            <p className="mt-2 text-sm font-medium text-[#334164] dark:text-[#c5cedd]">
+              Time taken:{" "}
+              <span className="font-mono text-[#1f2d57] dark:text-white">{formatTimeTaken(timeTakenSeconds)}</span>
+            </p>
+          ) : null}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">

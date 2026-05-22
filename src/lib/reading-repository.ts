@@ -40,7 +40,17 @@ const READING_QUESTION_SELECT_BASE =
   "id,passage_id,question_no,question_type,question_text,options,correct_answer,explanation,order_no";
 const READING_QUESTION_SELECT_WITH_GROUP = `${READING_QUESTION_SELECT_BASE},question_group_id`;
 
-/** DB not migrated yet: `question_group_id` column missing on `reading_questions`. */
+function isMissingTimeTakenSecondsColumnError(message: string): boolean {
+  const m = message.toLowerCase();
+  if (!m.includes("time_taken_seconds")) return false;
+  return (
+    m.includes("does not exist") ||
+    m.includes("schema cache") ||
+    m.includes("could not find") ||
+    m.includes("unknown column")
+  );
+}
+
 function isMissingQuestionGroupIdColumnError(message: string): boolean {
   const m = message.toLowerCase();
   if (!m.includes("question_group_id")) return false;
@@ -98,31 +108,28 @@ function toTestSummary(row: {
   };
 }
 
+const READING_TEST_SUMMARY_SELECT = "id,title,slug,is_published,mock_category";
+
 export async function listPublishedReadingTests(category?: MockTestCategory | null): Promise<ReadingTestSummary[]> {
   const supabase = getSupabaseServerClient();
   let query = supabase
     .from("reading_tests")
-    .select("id,title,slug,is_published,mock_category")
+    .select(READING_TEST_SUMMARY_SELECT)
     .eq("is_published", true)
     .order("created_at", { ascending: false });
   if (category) query = query.eq("mock_category", category);
   const { data, error } = await query;
-
   if (error) throw new Error(error.message);
-  return (data || []).map((r) => toTestSummary(r as Parameters<typeof toTestSummary>[0]));
+  return (data || []).map((r) => toTestSummary(r));
 }
 
 export async function listAllReadingTestsAdmin(category?: MockTestCategory | null): Promise<ReadingTestSummary[]> {
   const supabase = getSupabaseServerClient();
-  let query = supabase
-    .from("reading_tests")
-    .select("id,title,slug,is_published,mock_category")
-    .order("created_at", { ascending: false });
+  let query = supabase.from("reading_tests").select(READING_TEST_SUMMARY_SELECT).order("created_at", { ascending: false });
   if (category) query = query.eq("mock_category", category);
   const { data, error } = await query;
-
   if (error) throw new Error(error.message);
-  return (data || []).map((r) => toTestSummary(r as Parameters<typeof toTestSummary>[0]));
+  return (data || []).map((r) => toTestSummary(r));
 }
 
 export async function getReadingTestMetaByIdOrSlug(idOrSlug: string) {
@@ -130,21 +137,12 @@ export async function getReadingTestMetaByIdOrSlug(idOrSlug: string) {
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idOrSlug);
 
-  const { data, error } = isUuid
-    ? await supabase
-        .from("reading_tests")
-        .select("id,title,slug,is_published,mock_category")
-        .eq("id", idOrSlug)
-        .maybeSingle()
-    : await supabase
-        .from("reading_tests")
-        .select("id,title,slug,is_published,mock_category")
-        .eq("slug", idOrSlug)
-        .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  if (!data) return null;
-  return toTestSummary(data as Parameters<typeof toTestSummary>[0]);
+  const result = isUuid
+    ? await supabase.from("reading_tests").select(READING_TEST_SUMMARY_SELECT).eq("id", idOrSlug).maybeSingle()
+    : await supabase.from("reading_tests").select(READING_TEST_SUMMARY_SELECT).eq("slug", idOrSlug).maybeSingle();
+  if (result.error) throw new Error(result.error.message);
+  if (!result.data) return null;
+  return toTestSummary(result.data);
 }
 
 async function loadPassagesAndQuestions(testId: string): Promise<{
@@ -188,7 +186,11 @@ export async function getPublishedReadingSession(idOrSlug: string): Promise<Read
 
   const { passages, questions } = await loadPassagesAndQuestions(meta.id);
   return {
-    test: { id: meta.id, title: meta.title, slug: meta.slug },
+    test: {
+      id: meta.id,
+      title: meta.title,
+      slug: meta.slug,
+    },
     passages: passages.map((p) => ({
       id: p.id,
       test_id: p.test_id,
@@ -211,7 +213,7 @@ export async function getReadingTestFullAdmin(testId: string): Promise<{
   const supabase = getSupabaseServerClient();
   const { data: testRow, error: tErr } = await supabase
     .from("reading_tests")
-    .select("id,title,slug,is_published,mock_category")
+    .select(READING_TEST_SUMMARY_SELECT)
     .eq("id", testId)
     .maybeSingle();
 
@@ -220,7 +222,7 @@ export async function getReadingTestFullAdmin(testId: string): Promise<{
 
   const { passages, questions } = await loadPassagesAndQuestions(testId);
   return {
-    test: toTestSummary(testRow as Parameters<typeof toTestSummary>[0]),
+    test: toTestSummary(testRow),
     passages: passages.map((p) => ({
       id: p.id,
       test_id: p.test_id,
@@ -305,6 +307,7 @@ export async function recordStudentMockSubmission(params: {
   testId: string;
   correctCount: number;
   total: number;
+  timeTakenSeconds?: number | null;
 }) {
   const meta = await getReadingTestMetaByIdOrSlug(params.testId);
   if (!meta || !meta.is_published) {
@@ -320,14 +323,29 @@ export async function recordStudentMockSubmission(params: {
     throw new Error("Invalid score.");
   }
 
+  const timeTaken =
+    params.timeTakenSeconds != null && Number.isFinite(params.timeTakenSeconds)
+      ? Math.max(0, Math.min(10800, Math.floor(params.timeTakenSeconds)))
+      : null;
+
   const supabase = getSupabaseServerClient();
-  const { error } = await supabase.from("reading_student_mock_submissions").insert({
+  const rowWithTime = {
     user_id: params.userId,
     test_id: meta.id,
     correct_count: params.correctCount,
     total: params.total,
-  });
-  if (error) throw new Error(error.message);
+    time_taken_seconds: timeTaken,
+  };
+  let ins = await supabase.from("reading_student_mock_submissions").insert(rowWithTime);
+  if (ins.error && isMissingTimeTakenSecondsColumnError(ins.error.message)) {
+    ins = await supabase.from("reading_student_mock_submissions").insert({
+      user_id: params.userId,
+      test_id: meta.id,
+      correct_count: params.correctCount,
+      total: params.total,
+    });
+  }
+  if (ins.error) throw new Error(ins.error.message);
 }
 
 export async function listStudentMockSubmissions(
@@ -335,12 +353,35 @@ export async function listStudentMockSubmissions(
   limit = 40
 ): Promise<ReadingStudentMockSubmission[]> {
   const supabase = getSupabaseServerClient();
-  const { data: rows, error } = await supabase
+  type SubmissionRow = {
+    id: string;
+    created_at: string;
+    test_id: string;
+    correct_count: number;
+    total: number;
+    time_taken_seconds?: number | null;
+  };
+
+  const primary = await supabase
     .from("reading_student_mock_submissions")
-    .select("id, created_at, test_id, correct_count, total")
+    .select("id, created_at, test_id, correct_count, total, time_taken_seconds")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(limit);
+
+  let rows: SubmissionRow[] | null = (primary.data as SubmissionRow[] | null) ?? null;
+  let error = primary.error;
+
+  if (error && isMissingTimeTakenSecondsColumnError(error.message)) {
+    const fallback = await supabase
+      .from("reading_student_mock_submissions")
+      .select("id, created_at, test_id, correct_count, total")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    rows = (fallback.data || []).map((r) => ({ ...r, time_taken_seconds: null }));
+    error = fallback.error;
+  }
 
   if (error) {
     const m = error.message.toLowerCase();
@@ -354,21 +395,23 @@ export async function listStudentMockSubmissions(
   }
   if (!rows?.length) return [];
 
-  const testIds = [...new Set((rows as { test_id: string }[]).map((r) => r.test_id))];
+  const testIds = [...new Set(rows.map((r) => r.test_id))];
   const { data: tests, error: tErr } = await supabase.from("reading_tests").select("id, title").in("id", testIds);
   if (tErr) throw new Error(tErr.message);
   const titleBy = new Map((tests as { id: string; title: string }[]).map((t) => [t.id, t.title]));
 
-  return (rows as { id: string; created_at: string; test_id: string; correct_count: number; total: number }[]).map(
-    (r) => ({
-      id: r.id,
-      created_at: r.created_at,
-      test_id: r.test_id,
-      test_title: titleBy.get(r.test_id) || "Reading mock",
-      correct_count: r.correct_count,
-      total: r.total,
-    })
-  );
+  return rows.map((r) => ({
+    id: r.id,
+    created_at: r.created_at,
+    test_id: r.test_id,
+    test_title: titleBy.get(r.test_id) || "Reading mock",
+    correct_count: r.correct_count,
+    total: r.total,
+    time_taken_seconds:
+      r.time_taken_seconds != null && Number.isFinite(r.time_taken_seconds)
+        ? Math.max(0, Math.floor(r.time_taken_seconds))
+        : null,
+  }));
 }
 
 /** Tests the student has started (non-empty answers) but not “done”: missing answers or never submitted. */
@@ -596,24 +639,25 @@ export async function adminCreateReadingTest(input: {
   mock_category?: MockTestCategory;
 }) {
   const supabase = getSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("reading_tests")
-    .insert({
-      title: input.title.trim(),
-      slug: input.slug?.trim() || null,
-      is_published: input.is_published ?? false,
-      mock_category: input.mock_category ?? "reading",
-    })
-    .select("id,title,slug,is_published,mock_category")
-    .single();
-
+  const insertRow = {
+    title: input.title.trim(),
+    slug: input.slug?.trim() || null,
+    is_published: input.is_published ?? false,
+    mock_category: input.mock_category ?? "reading",
+  };
+  const { data, error } = await supabase.from("reading_tests").insert(insertRow).select(READING_TEST_SUMMARY_SELECT).single();
   if (error) throw new Error(error.message);
-  return toTestSummary(data as Parameters<typeof toTestSummary>[0]);
+  return toTestSummary(data);
 }
 
 export async function adminUpdateReadingTest(
   testId: string,
-  patch: Partial<{ title: string; slug: string | null; is_published: boolean; mock_category: MockTestCategory }>
+  patch: Partial<{
+    title: string;
+    slug: string | null;
+    is_published: boolean;
+    mock_category: MockTestCategory;
+  }>
 ) {
   const supabase = getSupabaseServerClient();
   const row: Record<string, unknown> = {};

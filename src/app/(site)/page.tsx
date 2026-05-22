@@ -4,6 +4,7 @@ import HomePageClient from "@/components/home-page-client";
 import { listPublishedLiveCourses } from "@/lib/live-course-repository";
 import { isStudentSessionActive } from "@/lib/student-session-server";
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
+  preload("/images/hero-team-bg.png", { as: "image" });
+
   const [content, studentLoggedIn, liveCourses] = await Promise.all([
     getSiteContent(),
     isStudentSessionActive(),

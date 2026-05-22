@@ -105,14 +105,31 @@ export function getGapPrompts(options: unknown): string[] {
   return Array.isArray(o.blanks) ? o.blanks.map((x) => String(x)) : [];
 }
 
+/** Student answers: one string per blank. Correct answers may be string or string[] (multiple accepted). */
+export type GapCorrectValue = string | string[];
+
 export function parseGapAnswers(raw: string): Record<string, string> {
+  const correct = parseGapCorrectAnswers(raw);
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(correct)) {
+    out[k] = Array.isArray(v) ? v[0] ?? "" : String(v ?? "");
+  }
+  return out;
+}
+
+export function parseGapCorrectAnswers(raw: string): Record<string, GapCorrectValue> {
   if (!raw.trim()) return {};
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    const out: Record<string, string> = {};
+    const out: Record<string, GapCorrectValue> = {};
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-      out[String(k)] = String(v ?? "");
+      if (Array.isArray(v)) {
+        const alts = v.map((x) => String(x).trim()).filter(Boolean);
+        out[String(k)] = alts.length <= 1 ? (alts[0] ?? "") : alts;
+      } else {
+        out[String(k)] = String(v ?? "");
+      }
     }
     return out;
   } catch {
@@ -120,7 +137,52 @@ export function parseGapAnswers(raw: string): Record<string, string> {
   }
 }
 
+/** Admin input: comma or pipe separates accepted answers; `(deer) antlers` also supported. */
+export function parseGapCorrectInput(raw: string): GapCorrectValue {
+  const t = raw.trim();
+  if (!t) return "";
+
+  const paren = t.match(/^\(([^)]+)\)\s+(.+)$/);
+  if (paren) {
+    const a = paren[1].trim();
+    const b = paren[2].trim();
+    if (a && b) return [a, b];
+  }
+
+  const parts = t
+    .split(/\s*[,|]\s*/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (parts.length <= 1) return parts[0] ?? "";
+  return parts;
+}
+
+export function getGapCorrectAlternatives(value: GapCorrectValue | undefined): string[] {
+  if (value == null) return [];
+  if (Array.isArray(value)) return value.map((x) => x.trim()).filter(Boolean);
+  const parsed = parseGapCorrectInput(String(value));
+  if (Array.isArray(parsed)) return parsed;
+  const s = String(parsed).trim();
+  return s ? [s] : [];
+}
+
+export function formatGapCorrectForAdmin(value: GapCorrectValue | undefined): string {
+  const alts = getGapCorrectAlternatives(value);
+  return alts.join(", ");
+}
+
+export function formatGapCorrectForReview(value: GapCorrectValue | undefined): string {
+  const alts = getGapCorrectAlternatives(value);
+  if (alts.length === 0) return "—";
+  if (alts.length === 1) return alts[0];
+  return alts.join(" or ");
+}
+
 export function stringifyGapAnswers(map: Record<string, string>) {
+  return JSON.stringify(map);
+}
+
+export function stringifyGapCorrectAnswers(map: Record<string, GapCorrectValue>) {
   return JSON.stringify(map);
 }
 
@@ -137,7 +199,7 @@ export function formatAnswerForReviewDisplay(
 
   if (questionType === "filling_the_gaps") {
     const prompts = getGapPrompts(options);
-    const map = parseGapAnswers(t);
+    const map = parseGapCorrectAnswers(t);
     const keys = Object.keys(map).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
     if (keys.length === 0) return t;
     return keys
@@ -149,8 +211,8 @@ export function formatAnswerForReviewDisplay(
             : !Number.isNaN(idx)
               ? `Blank ${idx + 1}`
               : k;
-        const val = (map[k] ?? "").trim();
-        return `${label}: ${val || "—"}`;
+        const val = formatGapCorrectForReview(map[k]);
+        return `${label}: ${val}`;
       })
       .join(" · ");
   }

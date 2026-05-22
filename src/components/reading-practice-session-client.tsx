@@ -1,10 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReadingResultsModal } from "@/components/reading-results-modal";
 import SiteHeader from "@/components/site-header";
+
+const PassageHighlightableText = dynamic(
+  () => import("@/components/passage-highlightable-text").then((m) => m.PassageHighlightableText),
+  { ssr: false }
+);
+const ResizableSplitPanes = dynamic(
+  () => import("@/components/resizable-split-panes").then((m) => m.ResizableSplitPanes),
+  { ssr: false }
+);
 import { getHeaderLinks } from "@/lib/site-navigation";
+import type { MockTestExportBranding } from "@/lib/mock-test-export";
 import type { ReadingPassagePublic, ReadingQuestionPublic, ReadingReviewItem } from "@/lib/reading-db-types";
 import {
   formatAnswerForReviewDisplay,
@@ -16,6 +27,8 @@ import {
   stringifyGapAnswers,
   stringifyMatchingAnswer,
 } from "@/lib/reading-question-ui";
+import { downloadMockTestExportPdf } from "@/lib/mock-test-export";
+import { clearMockTimer, formatElapsedStopwatch, getMockTimerElapsed, initMockTimer } from "@/lib/mock-test-timer";
 
 const GUEST_STORAGE_KEY = "del_reading_guest";
 
@@ -58,18 +71,33 @@ function sortQuestions(q: ReadingQuestionPublic[]) {
   return [...q].sort((a, b) => a.order_no - b.order_no || a.question_no - b.question_no);
 }
 
-function buildFlatQuestionOrder(passages: ReadingPassagePublic[], questions: ReadingQuestionPublic[]) {
+function buildQuestionsByPassage(passages: ReadingPassagePublic[], questions: ReadingQuestionPublic[]) {
   const byPassage = new Map<string, ReadingQuestionPublic[]>();
+  for (const p of sortPassages(passages)) {
+    byPassage.set(p.id, []);
+  }
   for (const q of questions) {
     const list = byPassage.get(q.passage_id) || [];
     list.push(q);
     byPassage.set(q.passage_id, list);
   }
+  for (const [id, list] of byPassage) {
+    byPassage.set(id, sortQuestions(list));
+  }
+  return byPassage;
+}
+
+function buildFlatQuestionOrder(passages: ReadingPassagePublic[], questions: ReadingQuestionPublic[]) {
+  const byPassage = buildQuestionsByPassage(passages, questions);
   const ordered: ReadingQuestionPublic[] = [];
   for (const p of sortPassages(passages)) {
-    ordered.push(...sortQuestions(byPassage.get(p.id) || []));
+    ordered.push(...(byPassage.get(p.id) || []));
   }
   return ordered;
+}
+
+function partHeading(_passage: ReadingPassagePublic, index: number) {
+  return `Part ${index + 1}`;
 }
 
 const DEFAULT_LIST_BASE = "/reading/practice";
@@ -81,6 +109,8 @@ type Props = {
   listBasePath?: string;
   /** Open full results from dashboard link (`?view=result`). Mock + signed-in only from server. */
   openResultView?: boolean;
+  /** Logo + site name on PDF export (mock tests). */
+  exportBranding?: MockTestExportBranding;
 };
 
 export default function ReadingPracticeSessionClient({
@@ -88,6 +118,7 @@ export default function ReadingPracticeSessionClient({
   studentLoggedIn = false,
   listBasePath = DEFAULT_LIST_BASE,
   openResultView = false,
+  exportBranding,
 }: Props) {
   const [isDark, setIsDark] = useState(false);
   const guestId = useGuestSessionId(studentLoggedIn);
@@ -101,22 +132,38 @@ export default function ReadingPracticeSessionClient({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   answersRef.current = answers;
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+  const [activePassageId, setActivePassageId] = useState<string | null>(null);
   const [reviewMode, setReviewMode] = useState(false);
   const [reviewItems, setReviewItems] = useState<ReadingReviewItem[] | null>(null);
   const [resultsModalOpen, setResultsModalOpen] = useState(false);
   const [scoreCorrect, setScoreCorrect] = useState(0);
   const [scoreTotal, setScoreTotal] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [retaking, setRetaking] = useState(false);
   /** Dashboard “View result”: show only modal, hide passage/questions until modal closes. */
   const [resultsPopupOnly, setResultsPopupOnly] = useState(false);
+  const [mockTimerElapsed, setMockTimerElapsed] = useState<number | null>(null);
+  const [timeTakenSeconds, setTimeTakenSeconds] = useState<number | null>(null);
 
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const sortedPassages = useMemo(() => sortPassages(passages), [passages]);
+
+  const questionsByPassage = useMemo(
+    () => buildQuestionsByPassage(passages, questions),
+    [passages, questions]
+  );
 
   const flatQuestions = useMemo(
     () => buildFlatQuestionOrder(passages, questions),
     [passages, questions]
   );
+
+  const activePassageQuestions = useMemo(() => {
+    if (!activePassageId) return [];
+    return questionsByPassage.get(activePassageId) || [];
+  }, [activePassageId, questionsByPassage]);
 
   const activeIndex = useMemo(() => {
     if (!activeQuestionId) return -1;
@@ -124,11 +171,20 @@ export default function ReadingPracticeSessionClient({
   }, [activeQuestionId, flatQuestions]);
 
   const activePassage = useMemo(() => {
-    if (!activeQuestionId) return sortPassages(passages)[0] || null;
+    if (activePassageId) {
+      return passages.find((p) => p.id === activePassageId) || sortedPassages[0] || null;
+    }
+    if (!activeQuestionId) return sortedPassages[0] || null;
     const q = questions.find((x) => x.id === activeQuestionId);
-    if (!q) return sortPassages(passages)[0] || null;
-    return passages.find((p) => p.id === q.passage_id) || null;
-  }, [activeQuestionId, passages, questions]);
+    if (!q) return sortedPassages[0] || null;
+    return passages.find((p) => p.id === q.passage_id) || sortedPassages[0] || null;
+  }, [activePassageId, activeQuestionId, passages, questions, sortedPassages]);
+
+  const activePartLabel = useMemo(() => {
+    if (!activePassage) return "Passage";
+    const idx = sortedPassages.findIndex((p) => p.id === activePassage.id);
+    return partHeading(activePassage, idx >= 0 ? idx : 0);
+  }, [activePassage, sortedPassages]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -160,6 +216,27 @@ export default function ReadingPracticeSessionClient({
   const listEyebrow = isMockRoute ? "Mock test" : "Reading practice";
 
   useEffect(() => {
+    if (!isMockRoute || reviewMode || loadError || !title) {
+      setMockTimerElapsed(null);
+      return;
+    }
+    initMockTimer(testId);
+    const tick = () => setMockTimerElapsed(getMockTimerElapsed(testId));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [isMockRoute, testId, title, reviewMode, loadError]);
+
+  useEffect(() => {
+    if (!isMockRoute || typeof window === "undefined") return;
+    try {
+      localStorage.removeItem(`del_passage_highlights_${testId}`);
+    } catch {
+      /* ignore */
+    }
+  }, [isMockRoute, testId]);
+
+  useEffect(() => {
     if (!studentLoggedIn && !guestId) return;
 
     let cancelled = false;
@@ -178,8 +255,14 @@ export default function ReadingPracticeSessionClient({
         setQuestions(data.questions);
         const merged = { ...(data.savedAnswers || {}) };
         setAnswers(merged);
+        const sorted = sortPassages(data.passages);
         const flat = buildFlatQuestionOrder(data.passages, data.questions);
-        setActiveQuestionId(flat[0]?.id ?? null);
+        const firstPassage = sorted[0];
+        setActivePassageId(firstPassage?.id ?? null);
+        const firstInPassage = firstPassage
+          ? buildQuestionsByPassage(data.passages, data.questions).get(firstPassage.id)?.[0]
+          : undefined;
+        setActiveQuestionId(firstInPassage?.id ?? flat[0]?.id ?? null);
         setLoadError(null);
       } catch {
         if (!cancelled) setLoadError("Could not load the test session.");
@@ -277,10 +360,19 @@ export default function ReadingPracticeSessionClient({
   };
 
   const scrollToQuestion = (questionId: string) => {
+    const q = questions.find((x) => x.id === questionId);
+    if (q) setActivePassageId(q.passage_id);
     setActiveQuestionId(questionId);
     window.requestAnimationFrame(() => {
       document.getElementById(`reading-q-${questionId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+  };
+
+  const selectPassage = (passageId: string) => {
+    setActivePassageId(passageId);
+    const first = questionsByPassage.get(passageId)?.[0];
+    if (first) scrollToQuestion(first.id);
+    else setActiveQuestionId(null);
   };
 
   const goPrev = () => {
@@ -317,12 +409,17 @@ export default function ReadingPracticeSessionClient({
       const total = typeof data.total === "number" ? data.total : data.review.length;
       const correct =
         typeof data.correctCount === "number" ? data.correctCount : data.review.filter((r) => r.is_correct).length;
+      const elapsed = isMockRoute && typeof window !== "undefined" ? getMockTimerElapsed(testId) : null;
+      if (isMockRoute && elapsed != null) {
+        setTimeTakenSeconds(elapsed);
+      }
+
       setReviewItems(data.review);
       setScoreCorrect(correct);
       setScoreTotal(total);
       setReviewMode(true);
       setResultsModalOpen(true);
-      if (studentLoggedIn) {
+      if (studentLoggedIn && isMockRoute) {
         void fetch("/api/student/reading-mock-submit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -330,6 +427,7 @@ export default function ReadingPracticeSessionClient({
             test_id: testId,
             correct_count: correct,
             total,
+            time_taken_seconds: elapsed ?? undefined,
           }),
         }).catch(() => {});
       }
@@ -360,6 +458,10 @@ export default function ReadingPracticeSessionClient({
       }
       for (const t of Object.values(saveTimers.current)) clearTimeout(t);
       saveTimers.current = {};
+      if (isMockRoute) {
+        clearMockTimer(testId);
+        setTimeTakenSeconds(null);
+      }
       setAnswers({});
       setReviewItems(null);
       setReviewMode(false);
@@ -367,8 +469,11 @@ export default function ReadingPracticeSessionClient({
       setResultsPopupOnly(false);
       setScoreCorrect(0);
       setScoreTotal(0);
+      const firstPassage = sortedPassages[0];
+      setActivePassageId(firstPassage?.id ?? null);
+      const firstInPassage = firstPassage ? questionsByPassage.get(firstPassage.id)?.[0] : undefined;
       const flat = buildFlatQuestionOrder(passages, questions);
-      setActiveQuestionId(flat[0]?.id ?? null);
+      setActiveQuestionId(firstInPassage?.id ?? flat[0]?.id ?? null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       alert("Could not reset the test.");
@@ -382,6 +487,202 @@ export default function ReadingPracticeSessionClient({
     for (const r of reviewItems || []) m.set(r.question_id, r);
     return m;
   }, [reviewItems]);
+
+  const exportMockTest = async () => {
+    if (!title || questions.length === 0) {
+      alert("Nothing to export yet. Wait for the test to load.");
+      return;
+    }
+    setExportingPdf(true);
+    try {
+      const branding: MockTestExportBranding = exportBranding ?? {
+        siteName: "Dhaka English Lab",
+        logoUrl:
+          typeof window !== "undefined" ? `${window.location.origin}/logo.png` : "/logo.png",
+        websiteUrl: typeof window !== "undefined" ? window.location.origin : undefined,
+      };
+      await downloadMockTestExportPdf({
+        title,
+        passages,
+        questions,
+        answers,
+        reviewItems: reviewMode ? reviewItems : null,
+        branding,
+      });
+    } catch {
+      alert("Could not create PDF. Please try again.");
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const renderMockPartNav = () => (
+    <div
+      className="mock-test-part-nav px-2 py-2"
+      style={{ ["--part-count" as string]: String(Math.max(sortedPassages.length, 1)) }}
+    >
+      {sortedPassages.map((passage, partIdx) => {
+        const partQs = questionsByPassage.get(passage.id) || [];
+        const isPartActive = passage.id === activePassageId;
+        const heading = partHeading(passage, partIdx);
+        return (
+          <div
+            key={passage.id}
+            className={`mock-test-part-panel ${isPartActive ? "mock-test-part-panel--active" : ""}`}
+          >
+            {isPartActive ? (
+              <div className="mock-test-part-panel-inner">
+                <span className="mock-test-part-label">{heading}:</span>
+                <div className="mock-test-part-numbers">
+                  {partQs.length === 0 ? (
+                    <span className="mock-test-part-empty">No questions yet</span>
+                  ) : (
+                    partQs.map((q) => {
+                      const rev = reviewMode ? reviewById.get(q.id) : undefined;
+                      const isActive = q.id === activeQuestionId;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          className={`mock-test-part-qbtn ${isActive ? "mock-test-part-qbtn--active" : ""} ${
+                            reviewMode && rev
+                              ? rev.is_correct
+                                ? "mock-test-part-qbtn--correct"
+                                : "mock-test-part-qbtn--wrong"
+                              : ""
+                          }`}
+                          onClick={() => scrollToQuestion(q.id)}
+                        >
+                          {q.question_no}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="mock-test-part-summary"
+                onClick={() => selectPassage(passage.id)}
+              >
+                {heading}: {partQs.length} question{partQs.length === 1 ? "" : "s"}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const renderQuestionListAndActions = () => (
+    <>
+      <div className="reading-question-list">
+        {flatQuestions.length === 0 ? (
+          <p className="p-3 text-sm text-[#5b6877]">
+            No questions are loaded for this test. In admin, add questions under a passage for this test (each question
+            must belong to a passage), save, and confirm the test is published.
+          </p>
+        ) : isMockRoute && activePassageQuestions.length === 0 ? (
+          <p className="p-3 text-sm text-[#5b6877]">
+            This passage has no questions yet. In admin, add questions under &ldquo;
+            {activePassage?.title || "this passage"}&rdquo;, then save.
+          </p>
+        ) : (
+          (isMockRoute ? activePassageQuestions : flatQuestions).map((q) => {
+            const rev = reviewMode ? reviewById.get(q.id) : undefined;
+            return (
+              <div
+                key={q.id}
+                id={`reading-q-${q.id}`}
+                className={`reading-question-card ${
+                  reviewMode && rev
+                    ? rev.is_correct
+                      ? "border-emerald-200 bg-emerald-50/40"
+                      : "border-rose-200 bg-rose-50/30"
+                    : ""
+                }`}
+              >
+                <p className="reading-question-title">
+                  Question {q.question_no}
+                  {reviewMode && rev ? (
+                    <span className="ml-2 text-xs font-normal text-[#5b6877]">
+                      {rev.is_correct ? "Correct" : "Incorrect"}
+                    </span>
+                  ) : null}
+                </p>
+                <p
+                  className={
+                    isMockRoute ? "mock-test-question-text text-[#334164]" : "text-sm text-[#334164]"
+                  }
+                >
+                  {q.question_text}
+                </p>
+                {renderQuestionBody(q)}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {!reviewMode ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8ecf3] p-3">
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-secondary" onClick={goPrev} disabled={activeIndex <= 0}>
+              Previous
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={goNext}
+              disabled={activeIndex < 0 || activeIndex >= flatQuestions.length - 1}
+            >
+              Next
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void onSubmit()}
+            disabled={submitting || flatQuestions.length === 0}
+          >
+            {submitting ? "Submitting…" : "Submit"}
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2 border-t border-[#e8ecf3] p-3 text-sm text-[#334164]">
+          {reviewItems ? (
+            <p>
+              Score:{" "}
+              <strong>
+                {reviewItems.filter((r) => r.is_correct).length} / {reviewItems.length}
+              </strong>
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-secondary" onClick={() => setResultsModalOpen(true)}>
+              View full results
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => void onRetakeTest()} disabled={retaking}>
+              {retaking ? "Resetting…" : "Retake test"}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  const optionListClass = isMockRoute ? "reading-option-list mock-test-option-list mt-2" : "reading-option-list mt-2";
+  const answerFieldClass = isMockRoute
+    ? "mock-test-answer-field mt-2 w-full rounded-md border border-[#c9d4ee] bg-white px-2 py-1.5"
+    : "mt-2 w-full rounded-md border border-[#c9d4ee] bg-white px-2 py-1.5 text-sm";
+  const answerFieldClassInline = isMockRoute
+    ? "mock-test-answer-field w-full rounded-md border border-[#c9d4ee] bg-white px-2 py-1.5"
+    : "w-full rounded-md border border-[#c9d4ee] bg-white px-2 py-1.5 text-sm";
+  const answerLabelClass = isMockRoute ? "mock-test-answer-field text-[#5b6877]" : "text-xs text-[#5b6877]";
+  const matchingRowClass = isMockRoute
+    ? "mock-test-answer-field flex flex-wrap items-center gap-2"
+    : "flex flex-wrap items-center gap-2 text-sm";
 
   const renderQuestionBody = (q: ReadingQuestionPublic) => {
     const value = answers[q.id] ?? "";
@@ -426,7 +727,7 @@ export default function ReadingPracticeSessionClient({
           );
         }
         return (
-          <div className="reading-option-list mt-2">
+          <div className={optionListClass}>
             {choices.map((opt, i) => {
               const checked = value === opt;
               return (
@@ -441,41 +742,51 @@ export default function ReadingPracticeSessionClient({
                     checked={checked}
                     onChange={() => setAnswer(q.id, opt)}
                   />
-                  <span>{opt}</span>
+                  <span className="reading-option-text">
+                    <span className="reading-option-letter">{String.fromCharCode(65 + i)}</span>
+                    {opt}
+                  </span>
                 </label>
               );
             })}
           </div>
         );
       }
-      case "true_false_not_given":
+      case "true_false_not_given": {
+        const choices = ["TRUE", "FALSE", "NOT GIVEN"] as const;
         return (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(["TRUE", "FALSE", "NOT GIVEN"] as const).map((opt) => {
+          <div className={optionListClass}>
+            {choices.map((opt, i) => {
+              const letter = String.fromCharCode(65 + i);
               const checked = value === opt;
               return (
-                <button
-                  key={opt}
-                  type="button"
-                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                    checked
-                      ? "border-[#1f2d57] bg-[#1f2d57] text-white"
-                      : "border-[#d8e2f5] bg-white text-[#334164]"
-                  }`}
-                  onClick={() => setAnswer(q.id, opt)}
+                <label
+                  key={`${q.id}-${opt}`}
+                  className={`reading-option-item ${checked ? "ring-1 ring-[#1f2d57]" : ""}`}
                 >
-                  {opt}
-                </button>
+                  <input
+                    type="radio"
+                    className="mt-0.5"
+                    name={`tfng-${q.id}`}
+                    checked={checked}
+                    onChange={() => setAnswer(q.id, opt)}
+                  />
+                  <span className="reading-option-text">
+                    <span className="reading-option-letter">{letter}</span>
+                    {opt}
+                  </span>
+                </label>
               );
             })}
           </div>
         );
+      }
       case "note_completion":
       case "short_answer":
         return (
           <input
             type="text"
-            className="mt-2 w-full rounded-md border border-[#c9d4ee] bg-white px-2 py-1.5 text-sm"
+            className={answerFieldClass}
             value={value}
             onChange={(e) => setAnswer(q.id, e.target.value)}
             placeholder="Your answer"
@@ -490,14 +801,14 @@ export default function ReadingPracticeSessionClient({
               const key = String(idx);
               const v = ansMap[key] ?? "";
               return (
-                <label key={key} className="text-xs text-[#5b6877]">
+                <label key={key} className={answerLabelClass}>
                   <span className="mb-1 block">
                     Blank {idx + 1}
                     {prompt.trim() ? `: ${prompt}` : ""}
                   </span>
                   <input
                     type="text"
-                    className="w-full rounded-md border border-[#c9d4ee] bg-white px-2 py-1.5 text-sm"
+                    className={answerFieldClassInline}
                     value={v}
                     onChange={(e) => {
                       const next = { ...ansMap, [key]: e.target.value };
@@ -523,10 +834,14 @@ export default function ReadingPracticeSessionClient({
               const key = String(idx);
               const selected = map[key] ?? "";
               return (
-                <div key={key} className="flex flex-wrap items-center gap-2 text-sm">
+                <div key={key} className={matchingRowClass}>
                   <span className="min-w-[8rem] font-medium text-[#1a2440]">{label}</span>
                   <select
-                    className="min-w-[10rem] rounded-md border border-[#c9d4ee] bg-white px-2 py-1 text-sm"
+                    className={
+                      isMockRoute
+                        ? "mock-test-answer-field min-w-[10rem] rounded-md border border-[#c9d4ee] bg-white px-2 py-1.5"
+                        : "min-w-[10rem] rounded-md border border-[#c9d4ee] bg-white px-2 py-1 text-sm"
+                    }
                     value={selected}
                     onChange={(e) => {
                       const next = { ...map, [key]: e.target.value };
@@ -628,12 +943,48 @@ export default function ReadingPracticeSessionClient({
       >
         <section className="reading-fullpage-section">
           <div className="container">
-            <div className="reading-fullpage-toolbar">
+            <div
+              className={
+                isMockRoute ? "reading-fullpage-toolbar mock-test-toolbar" : "reading-fullpage-toolbar"
+              }
+            >
               <div className="reading-fullpage-title">
                 <p className="eyebrow">{listEyebrow}</p>
-                <h1>{title}</h1>
+                <h1 className={isMockRoute ? "mock-test-title" : undefined}>{title}</h1>
               </div>
               <div className="reading-fullpage-actions">
+                {isMockRoute && mockTimerElapsed != null && !reviewMode ? (
+                  <div
+                    className="mock-test-stopwatch"
+                    role="timer"
+                    aria-live="polite"
+                    aria-label={`Elapsed time ${formatElapsedStopwatch(mockTimerElapsed)}`}
+                  >
+                    <span className="mock-test-stopwatch-icon" aria-hidden>
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="10" fill="#111827" />
+                        <path
+                          d="M12 7v5l3 2"
+                          stroke="#fff"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    <span className="mock-test-stopwatch-value">{formatElapsedStopwatch(mockTimerElapsed)}</span>
+                  </div>
+                ) : null}
+                {isMockRoute ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => void exportMockTest()}
+                    disabled={questions.length === 0 || exportingPdf}
+                  >
+                    {exportingPdf ? "Exporting PDF…" : "Export PDF"}
+                  </button>
+                ) : null}
                 <Link href={listBasePath} className="btn btn-secondary">
                   All tests
                 </Link>
@@ -645,152 +996,116 @@ export default function ReadingPracticeSessionClient({
               </div>
             </div>
 
-            <div className="reading-exam-grid">
-              <article className="reading-passage-panel">
-                <div className="reading-panel-head">
-                  <h3>{activePassage?.title || "Passage"}</h3>
-                  <p>Read the passage, then answer the questions on the right.</p>
-                </div>
-                <div className="max-h-[760px] overflow-y-auto p-3 text-sm leading-relaxed text-[#1a2440]">
-                  {activePassage?.passage_image ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- arbitrary admin-provided image URLs
-                    <img
-                      src={activePassage.passage_image}
-                      alt=""
-                      className="mb-3 max-h-64 w-auto rounded-md border border-[#e3e8f2] object-contain"
-                    />
-                  ) : null}
-                  <div className="whitespace-pre-wrap">{activePassage?.passage_text || "—"}</div>
-                </div>
-              </article>
+            {isMockRoute ? (
+              <div className="mock-test-exam-layout">
+                <ResizableSplitPanes
+                  className="mock-test-exam-main"
+                  storageKey={`del_mock_split_${testId}`}
+                  left={
+                    <article className="reading-passage-panel">
+                      <div className="reading-panel-head">
+                        <h3 className="mock-test-passage-heading">{activePartLabel}</h3>
+                        <p>Read the passage, then answer the questions on the right.</p>
+                      </div>
+                      <div className="reading-panel-scroll mock-test-passage p-3 leading-relaxed text-[#1a2440]">
+                        {activePassage?.passage_image ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- arbitrary admin-provided image URLs
+                          <img
+                            src={activePassage.passage_image}
+                            alt=""
+                            className="mb-3 max-h-64 w-auto rounded-md border border-[#e3e8f2] object-contain"
+                          />
+                        ) : null}
+                        {activePassage ? (
+                          <PassageHighlightableText
+                            passageId={activePassage.id}
+                            text={activePassage.passage_text || ""}
+                            enabled={!reviewMode}
+                          />
+                        ) : (
+                          <div>—</div>
+                        )}
+                      </div>
+                    </article>
+                  }
+                  right={
+                    <aside className="reading-quiz-panel">
+                      <div className="reading-panel-head">
+                        <h3 className="mock-test-passage-heading">Questions</h3>
+                        <p>
+                          {reviewMode
+                            ? "Review your answers below."
+                            : "Choose part and question number below the panels."}
+                        </p>
+                      </div>
+                      {renderQuestionListAndActions()}
+                    </aside>
+                  }
+                />
 
-              <aside className="reading-quiz-panel">
-                <div className="reading-panel-head">
-                  <h3>Questions</h3>
-                  <p>
-                    {reviewMode
-                      ? "Review your answers below."
-                      : "Click a number to jump. Answers save automatically."}
-                  </p>
-                </div>
+                {sortedPassages.length > 0 ? (
+                  <div className="mock-test-part-nav-bar">{renderMockPartNav()}</div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="reading-exam-grid">
+                <article className="reading-passage-panel">
+                  <div className="reading-panel-head">
+                    <h3>{activePassage?.title || "Passage"}</h3>
+                    <p>Read the passage, then answer the questions on the right.</p>
+                  </div>
+                  <div className="reading-panel-scroll p-3 text-sm leading-relaxed text-[#1a2440]">
+                    {activePassage?.passage_image ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- arbitrary admin-provided image URLs
+                      <img
+                        src={activePassage.passage_image}
+                        alt=""
+                        className="mb-3 max-h-64 w-auto rounded-md border border-[#e3e8f2] object-contain"
+                      />
+                    ) : null}
+                    <div className="whitespace-pre-wrap">{activePassage?.passage_text || "—"}</div>
+                  </div>
+                </article>
 
-                <div className="flex flex-wrap gap-1 border-b border-[#e8ecf3] px-2 py-2">
-                  {flatQuestions.map((q) => {
-                    const rev = reviewMode ? reviewById.get(q.id) : undefined;
-                    const isActive = q.id === activeQuestionId;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        className={`h-8 min-w-8 rounded-md border px-2 text-xs font-semibold ${
-                          isActive ? "border-[#1f2d57] bg-[#1f2d57] text-white" : "border-[#d8e2f5] bg-white"
-                        } ${
-                          reviewMode && rev
-                            ? rev.is_correct
-                              ? "border-emerald-500"
-                              : "border-rose-400"
-                            : ""
-                        }`}
-                        onClick={() => scrollToQuestion(q.id)}
-                      >
-                        {q.question_no}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="reading-question-list">
-                  {flatQuestions.length === 0 ? (
-                    <p className="p-3 text-sm text-[#5b6877]">
-                      No questions are loaded for this test. In admin, add questions under a passage for this test (each
-                      question must belong to a passage), save, and confirm the test is published.
+                <aside className="reading-quiz-panel">
+                  <div className="reading-panel-head">
+                    <h3>Questions</h3>
+                    <p>
+                      {reviewMode
+                        ? "Review your answers below."
+                        : "Click a number to jump. Answers save automatically."}
                     </p>
-                  ) : (
-                    flatQuestions.map((q) => {
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 border-b border-[#e8ecf3] px-2 py-2">
+                    {flatQuestions.map((q) => {
                       const rev = reviewMode ? reviewById.get(q.id) : undefined;
+                      const isActive = q.id === activeQuestionId;
                       return (
-                        <div
+                        <button
                           key={q.id}
-                          id={`reading-q-${q.id}`}
-                          className={`reading-question-card ${
+                          type="button"
+                          className={`h-8 min-w-8 rounded-md border px-2 text-xs font-semibold ${
+                            isActive ? "border-[#1f2d57] bg-[#1f2d57] text-white" : "border-[#d8e2f5] bg-white"
+                          } ${
                             reviewMode && rev
                               ? rev.is_correct
-                                ? "border-emerald-200 bg-emerald-50/40"
-                                : "border-rose-200 bg-rose-50/30"
+                                ? "border-emerald-500"
+                                : "border-rose-400"
                               : ""
                           }`}
+                          onClick={() => scrollToQuestion(q.id)}
                         >
-                          <p className="reading-question-title">
-                            Question {q.question_no}
-                            {reviewMode && rev ? (
-                              <span className="ml-2 text-xs font-normal text-[#5b6877]">
-                                {rev.is_correct ? "Correct" : "Incorrect"}
-                              </span>
-                            ) : null}
-                          </p>
-                          <p className="text-sm text-[#334164]">{q.question_text}</p>
-                          {renderQuestionBody(q)}
-                        </div>
+                          {q.question_no}
+                        </button>
                       );
-                    })
-                  )}
-                </div>
+                    })}
+                  </div>
 
-                {!reviewMode ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8ecf3] p-3">
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={goPrev}
-                        disabled={activeIndex <= 0}
-                      >
-                        Previous
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={goNext}
-                        disabled={activeIndex < 0 || activeIndex >= flatQuestions.length - 1}
-                      >
-                        Next
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => void onSubmit()}
-                      disabled={submitting || flatQuestions.length === 0}
-                    >
-                      {submitting ? "Submitting…" : "Submit"}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2 border-t border-[#e8ecf3] p-3 text-sm text-[#334164]">
-                    {reviewItems ? (
-                      <p>
-                        Score:{" "}
-                        <strong>
-                          {reviewItems.filter((r) => r.is_correct).length} / {reviewItems.length}
-                        </strong>
-                      </p>
-                    ) : null}
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => setResultsModalOpen(true)}
-                      >
-                        View full results
-                      </button>
-                      <button type="button" className="btn btn-primary" onClick={() => void onRetakeTest()} disabled={retaking}>
-                        {retaking ? "Resetting…" : "Retake test"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </aside>
-            </div>
+                  {renderQuestionListAndActions()}
+                </aside>
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -811,6 +1126,7 @@ export default function ReadingPracticeSessionClient({
           questions={questions}
           correctCount={scoreCorrect}
           total={scoreTotal}
+          timeTakenSeconds={isMockRoute ? timeTakenSeconds : null}
           retaking={retaking}
           opaqueBackdrop={resultsPopupOnly}
         />

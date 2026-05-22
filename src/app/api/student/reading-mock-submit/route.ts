@@ -14,6 +14,7 @@ export async function POST(request: Request) {
       test_id?: string;
       correct_count?: number;
       total?: number;
+      time_taken_seconds?: number;
     };
     const testId = (body.test_id || "").trim();
     if (!testId) {
@@ -26,7 +27,18 @@ export async function POST(request: Request) {
       return Response.json({ ok: false, error: "Invalid score." }, { status: 400, headers: { "Cache-Control": "no-store" } });
     }
 
-    await recordStudentMockSubmission({ userId, testId, correctCount, total });
+    const timeTakenSeconds =
+      body.time_taken_seconds != null && Number.isFinite(Number(body.time_taken_seconds))
+        ? Number(body.time_taken_seconds)
+        : null;
+
+    await recordStudentMockSubmission({
+      userId,
+      testId,
+      correctCount,
+      total,
+      timeTakenSeconds,
+    });
 
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

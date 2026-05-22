@@ -1,22 +1,26 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Poppins } from "next/font/google";
+import { AnalyticsResourceHints } from "@/components/analytics-resource-hints";
 import { GoogleAdsTag } from "@/components/google-ads-tag";
 import { GoogleTagManagerBody, GoogleTagManagerHead } from "@/components/google-tag-manager";
 import { getSiteContent } from "@/lib/content-repository";
 import { absoluteAssetUrl, getPublicSiteOrigin } from "@/lib/public-site-url";
 import { truncateSeoDescription, truncateSeoTitle } from "@/lib/seo-text";
 import "./globals.css";
-import "./home.css";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
+  preload: true,
 });
 
 const poppins = Poppins({
   variable: "--font-poppins",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["600", "700"],
+  display: "swap",
+  preload: false,
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -49,9 +53,12 @@ export async function generateMetadata(): Promise<Metadata> {
       ? { verification: { google: googleSiteVerification } }
       : {}),
     icons: {
-      icon: [{ url: "/favicon.png", type: "image/png" }],
+      icon: [
+        { url: "/favicon.png", sizes: "32x32", type: "image/png" },
+        { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      ],
       shortcut: "/favicon.png",
-      apple: "/favicon.png",
+      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
     },
     openGraph: {
       title: ogTitle,
@@ -89,6 +96,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <AnalyticsResourceHints gtmId={gtmId} googleAdsTagId={googleAdsTagId} />
         {gtmId ? <GoogleTagManagerHead containerId={gtmId} /> : null}
         {googleAdsTagId ? <GoogleAdsTag tagId={googleAdsTagId} /> : null}
       </head>

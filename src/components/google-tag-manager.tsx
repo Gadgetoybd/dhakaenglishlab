@@ -17,7 +17,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 })(window,document,'script','dataLayer','${containerId}');`;
 
   return (
-    <Script id="google-tag-manager" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: snippet }} />
+    <Script id="google-tag-manager" strategy="afterInteractive" dangerouslySetInnerHTML={{ __html: snippet }} />
   );
 }
 

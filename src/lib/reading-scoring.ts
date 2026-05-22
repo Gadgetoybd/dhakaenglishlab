@@ -1,4 +1,9 @@
 import type { ReadingQuestionType } from "@/lib/reading-db-types";
+import {
+  getGapCorrectAlternatives,
+  parseGapCorrectAnswers,
+  type GapCorrectValue,
+} from "@/lib/reading-question-ui";
 
 function normalizeGapText(value: string) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -37,6 +42,23 @@ function matchingMapsEqual(a: Record<string, string>, b: Record<string, string>)
   return true;
 }
 
+function gapBlankMatches(userAnswer: string, correct: GapCorrectValue): boolean {
+  const userNorm = normalizeGapText(userAnswer);
+  if (!userNorm) return false;
+  return getGapCorrectAlternatives(correct).some((alt) => normalizeGapText(alt) === userNorm);
+}
+
+function gapCorrectMapsEqual(
+  userMap: Record<string, string>,
+  correctMap: Record<string, GapCorrectValue>
+): boolean {
+  const keys = new Set([...Object.keys(userMap), ...Object.keys(correctMap)]);
+  for (const key of keys) {
+    if (!gapBlankMatches(userMap[key] ?? "", correctMap[key] ?? "")) return false;
+  }
+  return true;
+}
+
 export function gradeReadingQuestion(
   type: ReadingQuestionType,
   userRaw: string,
@@ -57,11 +79,11 @@ export function gradeReadingQuestion(
       return normalizeGapText(user) === normalizeGapText(correct);
     case "filling_the_gaps": {
       const userMap = parseMatchingMap(user);
-      const correctMap = parseMatchingMap(correct);
-      if (!userMap || !correctMap) {
+      const correctMap = parseGapCorrectAnswers(correct);
+      if (!userMap || Object.keys(correctMap).length === 0) {
         return normalizeGapText(user) === normalizeGapText(correct);
       }
-      return matchingMapsEqual(userMap, correctMap);
+      return gapCorrectMapsEqual(userMap, correctMap);
     }
     case "matching": {
       const userMap = parseMatchingMap(user);

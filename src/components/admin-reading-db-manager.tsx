@@ -5,13 +5,24 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReadingQuestionAdmin, ReadingPassagePublic, ReadingTestSummary } from "@/lib/reading-db-types";
 import { READING_QUESTION_TYPES, type ReadingQuestionType } from "@/lib/reading-db-types";
-import { getGapPrompts, getMcqChoices, parseGapAnswers, stringifyGapAnswers } from "@/lib/reading-question-ui";
+import {
+  formatGapCorrectForAdmin,
+  getGapPrompts,
+  getMcqChoices,
+  parseGapCorrectAnswers,
+  parseGapCorrectInput,
+  stringifyGapCorrectAnswers,
+} from "@/lib/reading-question-ui";
 import {
   MOCK_TEST_CATEGORIES_LIVE,
   MOCK_TEST_CATEGORY_KEYS,
   MOCK_TEST_CATEGORY_LABELS,
   type MockTestCategory,
 } from "@/lib/mock-test-categories";
+import { uniqueSlugFromTitle } from "@/lib/slugify";
+
+const ADMIN_FIELD_INPUT =
+  "h-10 w-full rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm leading-normal";
 
 type FullTest = {
   test: ReadingTestSummary;
@@ -136,10 +147,17 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
   const [openMenuTestId, setOpenMenuTestId] = useState<string | null>(null);
   const [full, setFull] = useState<FullTest | null>(null);
   const [status, setStatus] = useState("");
+  const [savingMeta, setSavingMeta] = useState(false);
 
   const [newTestTitle, setNewTestTitle] = useState("");
   const [newTestSlug, setNewTestSlug] = useState("");
   const [newTestPublished, setNewTestPublished] = useState(true);
+  const newSlugManual = useRef(false);
+
+  const existingSlugs = useMemo(
+    () => tests.map((t) => t.slug).filter((s): s is string => Boolean(s?.trim())),
+    [tests]
+  );
 
   const refreshTests = useCallback(async () => {
     const qs = new URLSearchParams({ category: activeCategory });
@@ -220,7 +238,8 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
   useEffect(() => {
     if (!focusedTestId) return;
     setSelectedId(focusedTestId);
-  }, [focusedTestId]);
+    void refreshTests();
+  }, [focusedTestId, refreshTests]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -272,7 +291,10 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title,
-        slug: newTestSlug.trim() || null,
+        slug:
+          newTestSlug.trim() ||
+          uniqueSlugFromTitle(title, existingSlugs) ||
+          null,
         is_published: newTestPublished,
         mock_category: activeCategory,
       }),
@@ -284,6 +306,7 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
     }
     setNewTestTitle("");
     setNewTestSlug("");
+    newSlugManual.current = false;
     setNewTestPublished(true);
     await refreshTests();
     setSelectedId(data.test.id);
@@ -292,34 +315,54 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
   };
 
   const onUpdateTestMeta = async (
-    patch: Partial<{ title: string; slug: string | null; is_published: boolean; mock_category: MockTestCategory }>
+    patch: Partial<{
+      title: string;
+      slug: string | null;
+      is_published: boolean;
+      mock_category: MockTestCategory;
+    }>
   ) => {
-    if (!full) return;
+    if (!full || savingMeta) return;
+    if (patch.title !== undefined && !patch.title.trim()) {
+      setStatus("Please provide a test title.");
+      return;
+    }
+    setSavingMeta(true);
     setStatus("");
-    const res = await fetch(`/api/admin/reading/tests/${full.test.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
-    if (!res.ok || !data.ok) {
-      setStatus(data.error || "Could not update the test.");
-      return;
-    }
-    await refreshTests();
-    if (patch.mock_category !== undefined && patch.mock_category !== activeCategory) {
-      const id = full.test.id;
-      const nextCat = patch.mock_category;
-      setSelectedId(null);
-      setFull(null);
-      setStatus(`Saved. This test is now under “${MOCK_TEST_CATEGORY_LABELS[nextCat]}” in the menu.`);
-      if (focusedTestId) {
-        router.push(`/admin/mock-tests/${nextCat}/edit/${id}`);
+    try {
+      const res = await fetch(`/api/admin/reading/tests/${full.test.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setStatus(data.error || "Could not update the test.");
+        return;
       }
-      return;
+      await refreshTests();
+      if (patch.mock_category !== undefined && patch.mock_category !== activeCategory) {
+        const id = full.test.id;
+        const nextCat = patch.mock_category;
+        setSelectedId(null);
+        setFull(null);
+        setStatus(`Saved. This test is now under “${MOCK_TEST_CATEGORY_LABELS[nextCat]}” in the menu.`);
+        if (focusedTestId) {
+          router.push(`/admin/mock-tests/${nextCat}/edit/${id}`);
+        }
+        return;
+      }
+      const ok = await refreshFull(full.test.id);
+      if (!ok) {
+        setStatus("Saved, but could not reload the test. Refresh the page.");
+        return;
+      }
+      setStatus("Test settings saved successfully.");
+    } catch {
+      setStatus("Could not update the test. Check your connection and try again.");
+    } finally {
+      setSavingMeta(false);
     }
-    await refreshFull(full.test.id);
-    setStatus("Test settings saved successfully.");
   };
 
   const onDeleteTestById = async (testId: string) => {
@@ -449,13 +492,13 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
       const answersRaw = (draft.gap_answers ?? []).map((x) => String(x ?? ""));
       const n = promptsRaw.length;
       const blanks = promptsRaw.map((p, i) => p.trim() || `Blank ${i + 1}`);
-      const gapAnswerMap: Record<string, string> = {};
+      const gapAnswerMap: Record<string, ReturnType<typeof parseGapCorrectInput>> = {};
       for (let i = 0; i < n; i++) {
-        gapAnswerMap[String(i)] = answersRaw[i] ?? "";
+        gapAnswerMap[String(i)] = parseGapCorrectInput(answersRaw[i] ?? "");
       }
       fillingTheGapsPayload = {
         options: { blanks },
-        correct_answer: JSON.stringify(gapAnswerMap),
+        correct_answer: stringifyGapCorrectAnswers(gapAnswerMap),
       };
     }
     const defaultsByType: Record<ReadingQuestionType, { options: unknown; correct_answer: string }> = {
@@ -579,7 +622,22 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
             </p>
           ) : null}
         </div>
-      ) : (
+      ) : null}
+
+      {status ? (
+        <div
+          className={`rounded-xl border px-3 py-2 text-sm ${
+            status.toLowerCase().includes("success") || status.startsWith("Saved")
+              ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+              : "border-amber-200 bg-amber-50 text-amber-950"
+          }`}
+          role="status"
+        >
+          {status}
+        </div>
+      ) : null}
+
+      {!focusedTestId ? (
         <>
           <p className="text-sm">
             <Link className="font-medium text-[#1f2d57] underline" href="/admin/mock-tests">
@@ -615,20 +673,36 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
 
           <form onSubmit={onCreateTest} className="rounded-2xl border border-[#dce5f5] bg-white p-4 shadow-sm">
             <p className="text-sm font-semibold text-[#1f2d57]">New {MOCK_TEST_CATEGORY_LABELS[activeCategory]} test</p>
-            <div className="mt-3 grid gap-3 md:grid-cols-3">
-              <input
-                className="rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm"
-                placeholder="Title"
-                value={newTestTitle}
-                onChange={(e) => setNewTestTitle(e.target.value)}
-              />
-              <input
-                className="rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm"
-                placeholder="Slug (optional)"
-                value={newTestSlug}
-                onChange={(e) => setNewTestSlug(e.target.value)}
-              />
-              <label className="flex cursor-pointer items-start gap-2 text-sm">
+            <div className="mt-3 grid items-start gap-3 md:grid-cols-3">
+              <label className="grid gap-1 text-sm">
+                <span className="font-medium text-[#1f2d57]">Title</span>
+                <input
+                  className={ADMIN_FIELD_INPUT}
+                  placeholder="e.g. Cambridge 18 Test 2 Reading"
+                  value={newTestTitle}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setNewTestTitle(next);
+                    if (!newSlugManual.current) {
+                      setNewTestSlug(uniqueSlugFromTitle(next, existingSlugs));
+                    }
+                  }}
+                />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="font-medium text-[#1f2d57]">Slug</span>
+                <input
+                  className={ADMIN_FIELD_INPUT}
+                  placeholder="auto-from-title"
+                  value={newTestSlug}
+                  onChange={(e) => {
+                    newSlugManual.current = true;
+                    setNewTestSlug(e.target.value);
+                  }}
+                />
+                <span className="text-xs text-[#6e7b9a]">Generated from title; unique if a slug already exists.</span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2 text-sm md:col-span-3">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -718,10 +792,9 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
             })
           )}
         </div>
-        <p className="mt-2 text-sm text-[#6e7b9a]">{status}</p>
       </div>
         </>
-      )}
+      ) : null}
 
       {focusedTestId && !full ? (
         <div className="rounded-2xl border border-[#dce5f5] bg-white p-4 text-sm text-[#6e7b9a] shadow-sm">
@@ -747,6 +820,8 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
             <TestMetaForm
               key={`${full.test.id}-${full.test.title}-${full.test.slug ?? ""}-${full.test.is_published}-${full.test.mock_category}`}
               test={full.test}
+              existingSlugs={existingSlugs}
+              saving={savingMeta}
               onSave={(patch) => void onUpdateTestMeta(patch)}
             />
             <p className="mt-2 break-all text-xs text-[#6e7b9a]">Test id: {full.test.id}</p>
@@ -787,31 +862,57 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
 
 function TestMetaForm({
   test,
+  existingSlugs,
+  saving = false,
   onSave,
 }: {
   test: ReadingTestSummary;
+  existingSlugs: string[];
+  saving?: boolean;
   onSave: (
-    patch: Partial<{ title: string; slug: string | null; is_published: boolean; mock_category: MockTestCategory }>
+    patch: Partial<{
+      title: string;
+      slug: string | null;
+      is_published: boolean;
+      mock_category: MockTestCategory;
+    }>
   ) => void;
 }) {
   const [title, setTitle] = useState(test.title);
   const [slug, setSlug] = useState(test.slug || "");
   const [published, setPublished] = useState(test.is_published);
   const [category, setCategory] = useState<MockTestCategory>(test.mock_category);
+  const slugManual = useRef(Boolean(test.slug?.trim()));
 
   return (
-    <div className="mt-3 grid gap-3 md:grid-cols-3">
-      <input
-        className="rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-      />
-      <input
-        className="rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm"
-        placeholder="slug"
-        value={slug}
-        onChange={(e) => setSlug(e.target.value)}
-      />
+    <div className="mt-3 grid items-start gap-3 md:grid-cols-3">
+      <label className="grid gap-1 text-sm">
+        <span className="font-medium text-[#1f2d57]">Title</span>
+        <input
+          className={ADMIN_FIELD_INPUT}
+          value={title}
+          onChange={(e) => {
+            const next = e.target.value;
+            setTitle(next);
+            if (!slugManual.current) {
+              setSlug(uniqueSlugFromTitle(next, existingSlugs, test.slug));
+            }
+          }}
+        />
+      </label>
+      <label className="grid gap-1 text-sm">
+        <span className="font-medium text-[#1f2d57]">Slug</span>
+        <input
+          className={ADMIN_FIELD_INPUT}
+          placeholder="auto-from-title"
+          value={slug}
+          onChange={(e) => {
+            slugManual.current = true;
+            setSlug(e.target.value);
+          }}
+        />
+        <span className="text-xs text-[#6e7b9a]">Auto-updates from title until you edit this field.</span>
+      </label>
       <label className="flex cursor-pointer items-start gap-2 text-sm md:col-span-3">
         <input type="checkbox" className="mt-1" checked={published} onChange={(e) => setPublished(e.target.checked)} />
         <span>
@@ -839,17 +940,18 @@ function TestMetaForm({
       ) : null}
       <button
         type="button"
-        className="md:col-span-3 cursor-pointer rounded-full bg-[#1f2d57] px-4 py-2 text-sm font-semibold !text-white"
-        onClick={() =>
+        className="md:col-span-3 cursor-pointer rounded-full bg-[#1f2d57] px-4 py-2 text-sm font-semibold !text-white disabled:cursor-not-allowed disabled:opacity-60"
+        disabled={saving || !title.trim()}
+        onClick={() => {
           onSave({
             title: title.trim(),
-            slug: slug.trim() || null,
+            slug: slug.trim() || uniqueSlugFromTitle(title.trim(), existingSlugs, test.slug) || null,
             is_published: published,
             ...(MOCK_TEST_CATEGORIES_LIVE.length > 1 ? { mock_category: category } : {}),
-          })
-        }
+          });
+        }}
       >
-        Save test settings
+        {saving ? "Saving…" : "Save test settings"}
       </button>
     </div>
   );
@@ -1299,7 +1401,7 @@ function PassageEditorCard({
                             />
                             <input
                               className="rounded-lg border border-[#d8e2f5] px-2 py-1.5 text-sm"
-                              placeholder={`Correct answer ${idx + 1}`}
+                              placeholder="e.g. deer, antlers"
                               value={row.answer}
                               onChange={(e) => {
                                 const v = e.target.value;
@@ -1339,6 +1441,10 @@ function PassageEditorCard({
                           </div>
                         ))}
                       </div>
+                      <p className="mt-2 text-[11px] text-[#6e7b9a]">
+                        Multiple accepted answers: use commas (e.g. <span className="font-medium text-[#334164]">deer, antlers</span>
+                        ).
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -1558,9 +1664,9 @@ function QuestionEditorForm({
   const [matchingRight, setMatchingRight] = useState<string[]>(() => parseMatchingOptions(question.options).right);
   const [gapPrompts, setGapPrompts] = useState<string[]>(() => getGapPrompts(question.options));
   const [gapAnswers, setGapAnswers] = useState<string[]>(() => {
-    const parsed = parseGapAnswers(question.correct_answer ?? "");
+    const parsed = parseGapCorrectAnswers(question.correct_answer ?? "");
     const max = Math.max(getGapPrompts(question.options).length, Object.keys(parsed).length);
-    return Array.from({ length: max }, (_, i) => parsed[String(i)] ?? "");
+    return Array.from({ length: max }, (_, i) => formatGapCorrectForAdmin(parsed[String(i)]));
   });
   const [questionSaving, setQuestionSaving] = useState(false);
   const [questionFeedback, setQuestionFeedback] = useState<null | { ok: boolean; text: string }>(null);
@@ -1574,10 +1680,10 @@ function QuestionEditorForm({
       setMatchingLeft(matching.left);
       setMatchingRight(matching.right);
       const prompts = getGapPrompts(question.options);
-      const parsed = parseGapAnswers(question.correct_answer ?? "");
+      const parsed = parseGapCorrectAnswers(question.correct_answer ?? "");
       const max = Math.max(prompts.length, Object.keys(parsed).length);
       setGapPrompts(prompts);
-      setGapAnswers(Array.from({ length: max }, (_, i) => parsed[String(i)] ?? ""));
+      setGapAnswers(Array.from({ length: max }, (_, i) => formatGapCorrectForAdmin(parsed[String(i)])));
     }, 0);
     return () => window.clearTimeout(timer);
   }, [question]);
@@ -1602,11 +1708,11 @@ function QuestionEditorForm({
     setGapPrompts(prompts);
     setGapAnswers(answers);
     setOptionsRaw(toGapOptionsJson(prompts));
-    const answerMap: Record<string, string> = {};
+    const answerMap: Record<string, ReturnType<typeof parseGapCorrectInput>> = {};
     prompts.forEach((_, i) => {
-      answerMap[String(i)] = answers[i] ?? "";
+      answerMap[String(i)] = parseGapCorrectInput(answers[i] ?? "");
     });
-    setDraft((d) => ({ ...d, correct_answer: stringifyGapAnswers(answerMap) }));
+    setDraft((d) => ({ ...d, correct_answer: stringifyGapCorrectAnswers(answerMap) }));
   };
 
   const handleSaveQuestion = async () => {
@@ -1855,7 +1961,7 @@ function QuestionEditorForm({
                 />
                 <input
                   className="rounded-lg border border-[#d8e2f5] px-2 py-1.5 text-sm"
-                  placeholder={`Correct answer ${idx + 1}`}
+                  placeholder="e.g. deer, antlers"
                   value={gapAnswers[idx] ?? ""}
                   onChange={(e) => {
                     const nextAnswers = [...gapAnswers];
@@ -1878,6 +1984,10 @@ function QuestionEditorForm({
             ))}
             {gapPrompts.length === 0 ? <p className="text-xs text-[#6e7b9a]">No blanks yet. Click “Add blank”.</p> : null}
           </div>
+          <p className="mt-2 text-[11px] text-[#6e7b9a]">
+            For multiple accepted answers on one blank, separate with commas — e.g.{" "}
+            <span className="font-medium text-[#334164]">deer, antlers</span> (student may type either).
+          </p>
         </div>
       ) : null}
       <p className="mt-2 text-xs text-[#6e7b9a]">

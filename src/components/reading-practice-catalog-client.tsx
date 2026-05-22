@@ -131,6 +131,9 @@ export default function ReadingPracticeCatalogClient({
   };
 
   const hero = listBasePath === "/mock-tests" ? MOCK_HERO : DEFAULT_HERO;
+  const isMockCatalog = listBasePath === "/mock-tests";
+  const pageTitleClass = isMockCatalog ? "mock-test-page-title" : undefined;
+  const cardTitleClass = isMockCatalog ? "mock-test-card-title" : undefined;
 
   return (
     <>
@@ -145,12 +148,12 @@ export default function ReadingPracticeCatalogClient({
         onStudentLogout={studentLoggedIn ? onStudentLogout : undefined}
       />
 
-      <main className="reading-catalog-page">
+      <main className={isMockCatalog ? "reading-catalog-page mock-tests-catalog" : "reading-catalog-page"}>
         <section className="section">
           <div className="container">
             <div className="section-head reveal in-view reading-catalog-head">
               <p className="eyebrow">{hero.eyebrow}</p>
-              <h2>{hero.title}</h2>
+              <h2 className={pageTitleClass}>{hero.title}</h2>
               <p className="subtitle">{hero.subtitle}</p>
             </div>
 
@@ -191,7 +194,7 @@ export default function ReadingPracticeCatalogClient({
                         {list.map((t) => (
                           <article key={t.id} className="reading-test-card reveal in-view">
                             <span className="reading-test-badge">{hero.cardBadge}</span>
-                            <h3>{t.title}</h3>
+                            <h3 className={cardTitleClass}>{t.title}</h3>
                             <Link href={`${listBasePath}/${t.id}`} className="reading-test-cta">
                               Start
                             </Link>
@@ -207,7 +210,7 @@ export default function ReadingPracticeCatalogClient({
                 {testsVisible.map((t) => (
                   <article key={t.id} className="reading-test-card reveal in-view">
                     <span className="reading-test-badge">{hero.cardBadge}</span>
-                    <h3>{t.title}</h3>
+                    <h3 className={cardTitleClass}>{t.title}</h3>
                     <Link href={`${listBasePath}/${t.id}`} className="reading-test-cta">
                       Start
                     </Link>

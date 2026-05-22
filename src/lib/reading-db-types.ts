@@ -77,6 +77,7 @@ export type ReadingStudentMockSubmission = {
   test_title: string;
   correct_count: number;
   total: number;
+  time_taken_seconds: number | null;
 };
 
 /** Published mock with saved answers but not finished / not submitted yet (dashboard “continue”). */
