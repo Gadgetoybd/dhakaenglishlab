@@ -11,13 +11,27 @@ const ReadingAdPopup = dynamic(
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import { getHeaderLinks } from "@/lib/site-navigation";
+import {
+  buildHomeSearchIndex,
+  searchHomeIndex,
+  type HomeSearchResult,
+} from "@/lib/home-search";
+import {
+  isMockTestCategoryLive,
+  MOCK_TEST_CATEGORY_ADMIN_HINT,
+  MOCK_TEST_CATEGORY_KEYS,
+  MOCK_TEST_CATEGORY_LABELS,
+  parseMockTestCategory,
+} from "@/lib/mock-test-categories";
+import { clearStudentSessionCache, useStudentLoggedIn } from "@/hooks/use-student-session";
 import { skillTracksForDisplay } from "@/lib/skill-tracks";
+import type { ReadingTestSummary } from "@/lib/reading-db-types";
 import type { LiveCourse, SiteContent } from "@/lib/types";
 
 type Props = {
   content: SiteContent;
-  studentLoggedIn?: boolean;
   liveCourses: LiveCourse[];
+  publishedTests?: ReadingTestSummary[];
 };
 
 function IconMail(props: { className?: string }) {
@@ -79,6 +93,29 @@ function IconFaqChevron(props: { className?: string }) {
   );
 }
 
+function HeroFocusItemLabel({ label }: { label: string }) {
+  const marker = "Download";
+  const idx = label.lastIndexOf(marker);
+  if (idx === -1) return <span className="hero-card-list-label">{label}</span>;
+  return (
+    <>
+      <span className="hero-card-list-label">{label.slice(0, idx).trimEnd()}</span>
+      <span className="hero-focus-download">{marker}</span>
+    </>
+  );
+}
+
+function heroFocusItemHref(label: string): string | null {
+  const map: Record<string, string> = {
+    "Reading Free Materials Download": "/reading",
+    "Writing Free Materials Download": "/reading",
+    "Speaking Free Materials Download": "/reading",
+    "Listening Free Materials Download": "/reading",
+    "Listing Free Materials Download": "/reading",
+  };
+  return map[label] ?? null;
+}
+
 function formatLiveCoursePrice(bdt: number) {
   return new Intl.NumberFormat("en-BD", {
     style: "currency",
@@ -87,14 +124,49 @@ function formatLiveCoursePrice(bdt: number) {
   }).format(bdt);
 }
 
-export default function HomePageClient({ content, studentLoggedIn = false, liveCourses }: Props) {
+export default function HomePageClient({
+  content,
+  liveCourses,
+  publishedTests = [],
+}: Props) {
+  const studentLoggedIn = useStudentLoggedIn();
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("del-theme") === "dark";
   });
 
   const tracks = useMemo(() => skillTracksForDisplay(content.skillTracks || []), [content.skillTracks]);
+
+  const publishedTestsByCategory = useMemo(() => {
+    const counts: Partial<Record<(typeof MOCK_TEST_CATEGORY_KEYS)[number], number>> = {};
+    for (const test of publishedTests) {
+      const cat = parseMockTestCategory(test.mock_category);
+      counts[cat] = (counts[cat] ?? 0) + 1;
+    }
+    return counts;
+  }, [publishedTests]);
+  const headerLinks = useMemo(() => getHeaderLinks({ studentLoggedIn }), [studentLoggedIn]);
   const [newsletterStatus, setNewsletterStatus] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  /** Locked when user presses Search — stays visible when clicking elsewhere on the page. */
+  const [submittedSearch, setSubmittedSearch] = useState("");
+
+  const searchIndex = useMemo(
+    () => buildHomeSearchIndex(content, liveCourses, tracks, headerLinks, publishedTests),
+    [content, liveCourses, tracks, headerLinks, publishedTests]
+  );
+
+  const dropdownResults = useMemo(
+    () => searchHomeIndex(searchIndex, searchInput),
+    [searchIndex, searchInput]
+  );
+
+  const submittedResults = useMemo(
+    () => searchHomeIndex(searchIndex, submittedSearch),
+    [searchIndex, submittedSearch]
+  );
+
+  const showSearchResultsPanel = submittedSearch.trim().length > 0;
 
   useEffect(() => {
     document.body.classList.toggle("dark", isDark);
@@ -123,23 +195,36 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
   };
 
   const onStudentLogout = async () => {
+    clearStudentSessionCache();
     await fetch("/api/student/logout", { method: "POST" });
     window.location.href = "/";
   };
 
+  const goToSearchResult = (result: HomeSearchResult) => {
+    if (result.href && result.href.startsWith("/")) {
+      window.location.href = result.href;
+      return;
+    }
+    const el = document.getElementById(result.targetId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.add("home-search-highlight");
+    window.setTimeout(() => el.classList.remove("home-search-highlight"), 1600);
+  };
+
   const handleSearch = (query: string) => {
-    const cleanQuery = query.trim().toLowerCase();
-    if (!cleanQuery) return;
-    const cards = Array.from(
-      document.querySelectorAll<HTMLElement>(".card, .lesson-card, .testimonial-card")
-    );
-    const found = cards.find((card) => card.textContent?.toLowerCase().includes(cleanQuery));
-    if (!found) return alert("No matching lessons found yet. Try another keyword.");
-    found.scrollIntoView({ behavior: "smooth", block: "center" });
-    found.style.outline = "2px solid var(--primary)";
+    const trimmed = query.trim();
+    setSearchInput(trimmed);
+    setSubmittedSearch(trimmed);
+    if (!trimmed) return;
     window.setTimeout(() => {
-      found.style.outline = "";
-    }, 1200);
+      document.getElementById("search-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
+
+  const clearSearch = () => {
+    setSearchInput("");
+    setSubmittedSearch("");
   };
 
   return (
@@ -150,6 +235,18 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
         isDark={isDark}
         onToggleTheme={toggleTheme}
         onSearch={handleSearch}
+        searchQuery={searchInput}
+        onSearchQueryChange={(value) => {
+          setSearchInput(value);
+          if (!value.trim()) setSubmittedSearch("");
+        }}
+        searchResults={dropdownResults}
+        searchResultsEmpty={searchInput.trim().length > 0 && dropdownResults.length === 0}
+        onSelectSearchResult={(result) => {
+          const q = searchInput.trim();
+          if (q) setSubmittedSearch(q);
+          goToSearchResult(result);
+        }}
         onStudentLogout={studentLoggedIn ? onStudentLogout : undefined}
       />
 
@@ -184,20 +281,121 @@ export default function HomePageClient({ content, studentLoggedIn = false, liveC
               <div className="hero-card-top">
                 <h3>{content.hero.focusTitle}</h3>
                 <span className="hero-card-meta">
-                  {content.hero.focusItems.length} focus areas
+                  {content.hero.focusItems.length} skill downloads
                 </span>
               </div>
               <ul className="hero-card-list">
-                {content.hero.focusItems.map((item) => (
-                  <li key={item}>
-                    <span className="hero-card-check" aria-hidden />
-                    <span>{item}</span>
-                  </li>
-                ))}
+                {content.hero.focusItems.map((item) => {
+                  const href = heroFocusItemHref(item);
+                  return (
+                    <li key={item}>
+                      <span className="hero-card-check" aria-hidden />
+                      {href ? (
+                        <a href={href} className="hero-card-list-link">
+                          <HeroFocusItemLabel label={item} />
+                        </a>
+                      ) : (
+                        <span className="hero-card-list-body">
+                          <HeroFocusItemLabel label={item} />
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
-              <a href={content.hero.focusLink.href} className="hero-card-cta">
+              <a
+                href={content.hero.focusLink.href}
+                className="hero-card-cta"
+                {...(content.hero.focusLink.href.startsWith("http")
+                  ? { target: "_blank", rel: "noopener noreferrer" }
+                  : {})}
+              >
                 {content.hero.focusLink.label}
               </a>
+            </div>
+          </div>
+        </section>
+
+        {showSearchResultsPanel ? (
+          <section className="section home-search-results-section" id="search-results" aria-live="polite">
+            <div className="container">
+              <div className="section-head reveal in-view home-search-results-head">
+                <div>
+                  <p className="eyebrow">Search</p>
+                  <h2>
+                    {submittedResults.length === 0
+                      ? `No results for “${submittedSearch.trim()}”`
+                      : `${submittedResults.length} result${submittedResults.length === 1 ? "" : "s"} for “${submittedSearch.trim()}”`}
+                  </h2>
+                </div>
+                <button type="button" className="btn btn-secondary home-search-clear-btn" onClick={clearSearch}>
+                  Clear search
+                </button>
+              </div>
+              {submittedResults.length === 0 ? (
+                <p className="home-search-results-hint">
+                  Try <strong>reading</strong>, <strong>mock test</strong>, <strong>IELTS</strong>, speaking, or FAQ.
+                </p>
+              ) : (
+                <ul className="home-search-results-list">
+                  {submittedResults.map((result) => (
+                    <li key={result.id}>
+                      <button
+                        type="button"
+                        className="home-search-results-item"
+                        onClick={() => goToSearchResult(result)}
+                      >
+                        <span className="home-search-results-cat">{result.category}</span>
+                        <span className="home-search-results-title">{result.title}</span>
+                        <p className="home-search-results-snippet">{result.snippet}</p>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="section mock-tests-focus-section" id="mock-tests">
+          <div className="container">
+            <div className="section-head reveal">
+              <p className="eyebrow">Mock exams</p>
+              <h2>Mock Test</h2>
+              <p className="subtitle">
+                Reading, Listening, Writing &amp; Speaking — timed IELTS-style practice by skill.
+              </p>
+            </div>
+            <div className="skill-tracks-grid mock-tests-focus-grid">
+              {MOCK_TEST_CATEGORY_KEYS.map((key) => {
+                const live = isMockTestCategoryLive(key);
+                const label = MOCK_TEST_CATEGORY_LABELS[key];
+                const count = publishedTestsByCategory[key] ?? 0;
+                return (
+                  <article
+                    className={`card reveal${live ? "" : " mock-tests-focus-card--soon"}`}
+                    key={key}
+                  >
+                    <h3>{label}</h3>
+                    {live ? (
+                      <>
+                        {count > 0 ? (
+                          <p className="mock-tests-focus-meta">
+                            {count} published test{count === 1 ? "" : "s"}
+                          </p>
+                        ) : (
+                          <p className="mock-tests-focus-meta">Browse timed reading mocks</p>
+                        )}
+                        <a className="skill-track-link mock-tests-focus-link" href="/mock-tests">
+                          Open {label} mocks
+                        </a>
+                      </>
+                    ) : (
+                      <p className="mock-tests-focus-hint">{MOCK_TEST_CATEGORY_ADMIN_HINT[key]}</p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>

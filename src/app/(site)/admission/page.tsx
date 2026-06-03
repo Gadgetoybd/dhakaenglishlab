@@ -3,10 +3,9 @@ import { canonicalMetadata } from "@/lib/canonical-metadata";
 import { getSiteContent } from "@/lib/content-repository";
 import { listPublishedLiveCourses } from "@/lib/live-course-repository";
 import { pageMetadata } from "@/lib/seo-text";
-import { isStudentSessionActive } from "@/lib/student-session-server";
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -28,16 +27,14 @@ export default async function AdmissionPage({ searchParams }: AdmissionPageProps
   const validInitialId =
     Number.isInteger(initialLiveCourseId) && initialLiveCourseId! > 0 ? initialLiveCourseId : undefined;
 
-  const [content, studentLoggedIn, liveCourses] = await Promise.all([
+  const [content, liveCourses] = await Promise.all([
     getSiteContent(),
-    isStudentSessionActive(),
     listPublishedLiveCourses().catch(() => []),
   ]);
 
   return (
     <AdmissionPageClient
       content={content}
-      studentLoggedIn={studentLoggedIn}
       liveCourses={liveCourses}
       initialLiveCourseId={validInitialId}
     />

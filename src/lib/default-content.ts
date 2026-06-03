@@ -21,14 +21,17 @@ export const DEFAULT_CONTENT: SiteContent = {
       "Weekly IELTS Guidance",
       "Mobile Friendly Lessons",
     ],
-    focusTitle: "Today's Focus",
+    focusTitle: "Free IELTS Materials",
     focusItems: [
-      "Band 7 speaking strategies",
-      "Daily grammar essentials",
-      "Task 2 writing structure",
-      "Useful vocabulary in context",
+      "Reading Free Materials Download",
+      "Writing Free Materials Download",
+      "Speaking Free Materials Download",
+      "Listening Free Materials Download",
     ],
-    focusLink: { label: "View featured lessons →", href: "#lessons" },
+    focusLink: {
+      label: "Admission Information →",
+      href: "https://chat.whatsapp.com/JmVEzb8ygkF0ZYUit3tWUS?mode=gi_t",
+    },
   },
   skillTracks: ["Reading", "Listening", "Writing", "Speaking"],
   featuredLessons: [

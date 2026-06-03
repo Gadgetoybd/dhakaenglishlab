@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/admin-auth";
+import { isAllowedExplanationPdfUrl } from "@/lib/explanation-pdf-url";
 import { isMockTestCategory } from "@/lib/mock-test-categories";
 import {
   adminDeleteReadingTest,
@@ -49,6 +50,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
       slug?: string | null;
       is_published?: boolean;
       mock_category?: string;
+      explanation_pdf_url?: string;
     };
 
     const patch: Parameters<typeof adminUpdateReadingTest>[1] = {};
@@ -60,6 +62,16 @@ export async function PUT(request: Request, { params }: RouteParams) {
         return Response.json({ ok: false, error: "The selected test category is invalid." }, { status: 400 });
       }
       patch.mock_category = body.mock_category;
+    }
+    if (body.explanation_pdf_url !== undefined) {
+      const url = body.explanation_pdf_url.trim();
+      if (url && !isAllowedExplanationPdfUrl(url)) {
+        return Response.json(
+          { ok: false, error: "Explanation PDF must be uploaded from this admin panel (/reading-tests/…)." },
+          { status: 400 }
+        );
+      }
+      patch.explanation_pdf_url = url;
     }
 
     if (Object.keys(patch).length === 0) {

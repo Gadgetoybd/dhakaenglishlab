@@ -1,5 +1,6 @@
 import { gradeReadingQuestion } from "@/lib/reading-scoring";
 import { parseMockTestCategory, type MockTestCategory } from "@/lib/mock-test-categories";
+import { unstable_cache } from "next/cache";
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import type {
   ReadingPassagePublic,
@@ -98,6 +99,7 @@ function toTestSummary(row: {
   slug: string | null;
   is_published: boolean;
   mock_category?: string | null;
+  explanation_pdf_url?: string | null;
 }): ReadingTestSummary {
   return {
     id: row.id,
@@ -105,12 +107,17 @@ function toTestSummary(row: {
     slug: row.slug,
     is_published: row.is_published,
     mock_category: parseMockTestCategory(row.mock_category),
+    explanation_pdf_url: (row.explanation_pdf_url ?? "").trim(),
   };
 }
 
-const READING_TEST_SUMMARY_SELECT = "id,title,slug,is_published,mock_category";
+const READING_TEST_SUMMARY_SELECT = "id,title,slug,is_published,mock_category,explanation_pdf_url";
 
-export async function listPublishedReadingTests(category?: MockTestCategory | null): Promise<ReadingTestSummary[]> {
+export const PUBLISHED_READING_TESTS_CACHE_TAG = "published-reading-tests";
+
+async function listPublishedReadingTestsUncached(
+  category?: MockTestCategory | null
+): Promise<ReadingTestSummary[]> {
   const supabase = getSupabaseServerClient();
   let query = supabase
     .from("reading_tests")
@@ -121,6 +128,22 @@ export async function listPublishedReadingTests(category?: MockTestCategory | nu
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data || []).map((r) => toTestSummary(r));
+}
+
+const getPublishedReadingTestsCached = unstable_cache(
+  async (categoryKey: string) => {
+    const category =
+      categoryKey === "all" ? null : (categoryKey as MockTestCategory);
+    return listPublishedReadingTestsUncached(category);
+  },
+  ["published-reading-tests"],
+  { revalidate: 60, tags: [PUBLISHED_READING_TESTS_CACHE_TAG] }
+);
+
+export async function listPublishedReadingTests(
+  category?: MockTestCategory | null
+): Promise<ReadingTestSummary[]> {
+  return getPublishedReadingTestsCached(category ?? "all");
 }
 
 export async function listAllReadingTestsAdmin(category?: MockTestCategory | null): Promise<ReadingTestSummary[]> {
@@ -190,6 +213,7 @@ export async function getPublishedReadingSession(idOrSlug: string): Promise<Read
       id: meta.id,
       title: meta.title,
       slug: meta.slug,
+      explanation_pdf_url: meta.explanation_pdf_url,
     },
     passages: passages.map((p) => ({
       id: p.id,
@@ -657,6 +681,7 @@ export async function adminUpdateReadingTest(
     slug: string | null;
     is_published: boolean;
     mock_category: MockTestCategory;
+    explanation_pdf_url: string;
   }>
 ) {
   const supabase = getSupabaseServerClient();
@@ -665,6 +690,7 @@ export async function adminUpdateReadingTest(
   if (patch.slug !== undefined) row.slug = patch.slug?.trim() || null;
   if (patch.is_published !== undefined) row.is_published = patch.is_published;
   if (patch.mock_category !== undefined) row.mock_category = patch.mock_category;
+  if (patch.explanation_pdf_url !== undefined) row.explanation_pdf_url = patch.explanation_pdf_url.trim();
 
   const { error } = await supabase.from("reading_tests").update(row).eq("id", testId);
   if (error) throw new Error(error.message);

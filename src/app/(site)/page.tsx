@@ -2,11 +2,11 @@ import { canonicalMetadata } from "@/lib/canonical-metadata";
 import { getSiteContent } from "@/lib/content-repository";
 import HomePageClient from "@/components/home-page-client";
 import { listPublishedLiveCourses } from "@/lib/live-course-repository";
-import { isStudentSessionActive } from "@/lib/student-session-server";
+import { listPublishedReadingTests } from "@/lib/reading-repository";
 import type { Metadata } from "next";
 import { preload } from "react-dom";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   const canon = await canonicalMetadata("/");
@@ -20,12 +20,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   preload("/images/hero-team-bg.png", { as: "image" });
 
-  const [content, studentLoggedIn, liveCourses] = await Promise.all([
+  const [content, liveCourses, publishedTests] = await Promise.all([
     getSiteContent(),
-    isStudentSessionActive(),
     listPublishedLiveCourses().catch(() => []),
+    listPublishedReadingTests().catch(() => []),
   ]);
   return (
-    <HomePageClient content={content} studentLoggedIn={studentLoggedIn} liveCourses={liveCourses} />
+    <HomePageClient content={content} liveCourses={liveCourses} publishedTests={publishedTests} />
   );
 }

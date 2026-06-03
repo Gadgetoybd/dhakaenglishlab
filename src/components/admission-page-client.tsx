@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
+import { clearStudentSessionCache, useStudentLoggedIn } from "@/hooks/use-student-session";
 import { getHeaderLinks } from "@/lib/site-navigation";
 import type { LiveCourse, PaymentMethod, SiteContent } from "@/lib/types";
 
 type Props = {
   content: SiteContent;
-  studentLoggedIn?: boolean;
   liveCourses: LiveCourse[];
   initialLiveCourseId?: number;
 };
@@ -48,10 +48,10 @@ function applyLiveCourseSelection(
 
 export default function AdmissionPageClient({
   content,
-  studentLoggedIn = false,
   liveCourses,
   initialLiveCourseId,
 }: Props) {
+  const studentLoggedIn = useStudentLoggedIn();
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("del-theme") === "dark";
@@ -167,6 +167,7 @@ export default function AdmissionPageClient({
   };
 
   const onStudentLogout = async () => {
+    clearStudentSessionCache();
     await fetch("/api/student/logout", { method: "POST" });
     window.location.href = "/";
   };

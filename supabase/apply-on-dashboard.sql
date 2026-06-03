@@ -203,6 +203,8 @@ alter table public.reading_tests drop constraint if exists reading_tests_time_li
 alter table public.reading_tests add constraint reading_tests_time_limit_minutes_chk
   check (time_limit_minutes >= 1 and time_limit_minutes <= 180);
 
+alter table public.reading_tests add column if not exists explanation_pdf_url text not null default '';
+
 drop trigger if exists trg_reading_tests_updated_at on public.reading_tests;
 create trigger trg_reading_tests_updated_at
 before update on public.reading_tests

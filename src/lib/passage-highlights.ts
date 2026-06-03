@@ -14,18 +14,16 @@ export type PassageNote = {
   note: string;
 };
 
-function getTextOffsetInRoot(root: HTMLElement, targetNode: Node, targetOffset: number): number {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let offset = 0;
-  let node = walker.nextNode();
-  while (node) {
-    if (node === targetNode) {
-      return offset + targetOffset;
-    }
-    offset += node.textContent?.length ?? 0;
-    node = walker.nextNode();
+/** Character offset from the start of `root` to (`node`, `offset`) — works across spans/mark tags. */
+function getOffsetFromRangeStart(root: HTMLElement, node: Node, offset: number): number {
+  const probe = document.createRange();
+  probe.selectNodeContents(root);
+  try {
+    probe.setEnd(node, offset);
+  } catch {
+    return -1;
   }
-  return offset;
+  return probe.toString().length;
 }
 
 export function getSelectionOffsets(
@@ -36,9 +34,14 @@ export function getSelectionOffsets(
   const range = sel.getRangeAt(0);
   if (!container.contains(range.commonAncestorContainer)) return null;
 
-  const start = getTextOffsetInRoot(container, range.startContainer, range.startOffset);
-  const end = getTextOffsetInRoot(container, range.endContainer, range.endOffset);
+  const rawStart = getOffsetFromRangeStart(container, range.startContainer, range.startOffset);
+  const rawEnd = getOffsetFromRangeStart(container, range.endContainer, range.endOffset);
+  if (rawStart < 0 || rawEnd < 0) return null;
+
+  const start = Math.min(rawStart, rawEnd);
+  const end = Math.max(rawStart, rawEnd);
   if (end <= start) return null;
+
   const text = container.textContent?.slice(start, end) ?? "";
   if (!text.trim()) return null;
   return { start, end, text };

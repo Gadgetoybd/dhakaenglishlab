@@ -27,6 +27,8 @@ import {
   stringifyGapAnswers,
   stringifyMatchingAnswer,
 } from "@/lib/reading-question-ui";
+import { QuestionTextContent } from "@/components/question-text-content";
+import { clearStudentSessionCache, useStudentLoggedIn } from "@/hooks/use-student-session";
 import { downloadMockTestExportPdf } from "@/lib/mock-test-export";
 import { clearMockTimer, formatElapsedStopwatch, getMockTimerElapsed, initMockTimer } from "@/lib/mock-test-timer";
 
@@ -34,7 +36,7 @@ const GUEST_STORAGE_KEY = "del_reading_guest";
 
 type SessionResponse = {
   ok: boolean;
-  test?: { id: string; title: string; slug: string | null };
+  test?: { id: string; title: string; slug: string | null; explanation_pdf_url?: string };
   passages?: ReadingPassagePublic[];
   questions?: ReadingQuestionPublic[];
   savedAnswers?: Record<string, string>;
@@ -100,11 +102,43 @@ function partHeading(_passage: ReadingPassagePublic, index: number) {
   return `Part ${index + 1}`;
 }
 
+/** Mock test: show passage heading at 20px bold; avoid duplicating it in the body. */
+function mockPassageDisplay(passage: ReadingPassagePublic) {
+  const raw = passage.passage_text ?? "";
+  const stripped = raw.replace(/^\s+/, "");
+  let heading = passage.title.trim() || null;
+
+  if (!heading && stripped.includes("\n")) {
+    const nl = stripped.indexOf("\n");
+    const firstLine = stripped.slice(0, nl).trim();
+    if (firstLine.length > 0 && firstLine.length <= 80) {
+      heading = firstLine;
+    }
+  }
+
+  if (!heading) return { heading: null as string | null, body: raw };
+
+  let body = raw;
+  if (stripped === heading) {
+    body = "";
+  } else if (stripped.startsWith(`${heading}\r\n`)) {
+    body = stripped.slice(heading.length + 2).replace(/^\r?\n+/, "");
+  } else if (stripped.startsWith(`${heading}\n`)) {
+    body = stripped.slice(heading.length + 1).replace(/^\r?\n+/, "");
+  } else {
+    const nl = stripped.indexOf("\n");
+    const firstLine = nl === -1 ? stripped : stripped.slice(0, nl);
+    if (firstLine.trim() === heading) {
+      body = nl === -1 ? "" : stripped.slice(nl + 1).replace(/^\r?\n+/, "");
+    }
+  }
+  return { heading, body };
+}
+
 const DEFAULT_LIST_BASE = "/reading/practice";
 
 type Props = {
   testId: string;
-  studentLoggedIn?: boolean;
   /** Catalog + “all tests” links, e.g. `/mock-tests`. */
   listBasePath?: string;
   /** Open full results from dashboard link (`?view=result`). Mock + signed-in only from server. */
@@ -115,11 +149,11 @@ type Props = {
 
 export default function ReadingPracticeSessionClient({
   testId,
-  studentLoggedIn = false,
   listBasePath = DEFAULT_LIST_BASE,
   openResultView = false,
   exportBranding,
 }: Props) {
+  const studentLoggedIn = useStudentLoggedIn();
   const [isDark, setIsDark] = useState(false);
   const guestId = useGuestSessionId(studentLoggedIn);
   const resultViewOpenedRef = useRef(false);
@@ -127,6 +161,7 @@ export default function ReadingPracticeSessionClient({
 
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [explanationPdfUrl, setExplanationPdfUrl] = useState("");
   const [passages, setPassages] = useState<ReadingPassagePublic[]>([]);
   const [questions, setQuestions] = useState<ReadingQuestionPublic[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -208,12 +243,20 @@ export default function ReadingPracticeSessionClient({
   };
 
   const onStudentLogout = async () => {
+    clearStudentSessionCache();
     await fetch("/api/student/logout", { method: "POST" });
     window.location.href = "/";
   };
 
   const isMockRoute = listBasePath === "/mock-tests";
   const listEyebrow = isMockRoute ? "Mock test" : "Reading practice";
+
+  const mockPassageContent = useMemo(() => {
+    if (!activePassage || !isMockRoute) {
+      return { heading: null as string | null, body: activePassage?.passage_text ?? "" };
+    }
+    return mockPassageDisplay(activePassage);
+  }, [activePassage, isMockRoute]);
 
   useEffect(() => {
     if (!isMockRoute || reviewMode || loadError || !title) {
@@ -251,6 +294,7 @@ export default function ReadingPracticeSessionClient({
           return;
         }
         setTitle(data.test.title);
+        setExplanationPdfUrl((data.test.explanation_pdf_url ?? "").trim());
         setPassages(data.passages);
         setQuestions(data.questions);
         const merged = { ...(data.savedAnswers || {}) };
@@ -611,13 +655,14 @@ export default function ReadingPracticeSessionClient({
                     </span>
                   ) : null}
                 </p>
-                <p
+                <QuestionTextContent
+                  text={q.question_text}
                   className={
-                    isMockRoute ? "mock-test-question-text text-[#334164]" : "text-sm text-[#334164]"
+                    isMockRoute
+                      ? "mock-test-question-text text-[#334164]"
+                      : "reading-question-text text-sm text-[#334164]"
                   }
-                >
-                  {q.question_text}
-                </p>
+                />
                 {renderQuestionBody(q)}
               </div>
             );
@@ -789,7 +834,7 @@ export default function ReadingPracticeSessionClient({
             className={answerFieldClass}
             value={value}
             onChange={(e) => setAnswer(q.id, e.target.value)}
-            placeholder="Your answer"
+            {...(isMockRoute ? {} : { placeholder: "Your answer" })}
           />
         );
       case "filling_the_gaps": {
@@ -800,6 +845,21 @@ export default function ReadingPracticeSessionClient({
             {prompts.map((prompt, idx) => {
               const key = String(idx);
               const v = ansMap[key] ?? "";
+              if (isMockRoute) {
+                return (
+                  <input
+                    key={key}
+                    type="text"
+                    className={answerFieldClassInline}
+                    value={v}
+                    onChange={(e) => {
+                      const next = { ...ansMap, [key]: e.target.value };
+                      setAnswer(q.id, stringifyGapAnswers(next));
+                    }}
+                    aria-label={prompt.trim() || `Blank ${idx + 1}`}
+                  />
+                );
+              }
               return (
                 <label key={key} className={answerLabelClass}>
                   <span className="mb-1 block">
@@ -848,7 +908,7 @@ export default function ReadingPracticeSessionClient({
                       setAnswer(q.id, stringifyMatchingAnswer(next));
                     }}
                   >
-                    <option value="">Select…</option>
+                    <option value="">{isMockRoute ? "" : "Select…"}</option>
                     {right.map((r, j) => (
                       <option key={`${key}-${j}`} value={String(j)}>
                         {r}
@@ -975,6 +1035,17 @@ export default function ReadingPracticeSessionClient({
                     <span className="mock-test-stopwatch-value">{formatElapsedStopwatch(mockTimerElapsed)}</span>
                   </div>
                 ) : null}
+                {isMockRoute && explanationPdfUrl ? (
+                  <a
+                    href={explanationPdfUrl}
+                    download
+                    className="btn btn-secondary"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Download explanations
+                  </a>
+                ) : null}
                 {isMockRoute ? (
                   <button
                     type="button"
@@ -1016,10 +1087,13 @@ export default function ReadingPracticeSessionClient({
                             className="mb-3 max-h-64 w-auto rounded-md border border-[#e3e8f2] object-contain"
                           />
                         ) : null}
+                        {mockPassageContent.heading ? (
+                          <p className="mock-test-passage-inline-title">{mockPassageContent.heading}</p>
+                        ) : null}
                         {activePassage ? (
                           <PassageHighlightableText
                             passageId={activePassage.id}
-                            text={activePassage.passage_text || ""}
+                            text={mockPassageContent.body}
                             enabled={!reviewMode}
                           />
                         ) : (

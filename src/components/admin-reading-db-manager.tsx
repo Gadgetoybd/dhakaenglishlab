@@ -20,6 +20,8 @@ import {
   type MockTestCategory,
 } from "@/lib/mock-test-categories";
 import { uniqueSlugFromTitle } from "@/lib/slugify";
+import { questionTextPlainPreview } from "@/lib/question-text-html";
+import { RichTextQuestionEditor } from "@/components/rich-text-question-editor";
 
 const ADMIN_FIELD_INPUT =
   "h-10 w-full rounded-xl border border-[#d8e2f5] px-3 py-2 text-sm leading-normal";
@@ -320,6 +322,7 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
       slug: string | null;
       is_published: boolean;
       mock_category: MockTestCategory;
+      explanation_pdf_url: string;
     }>
   ) => {
     if (!full || savingMeta) return;
@@ -818,7 +821,7 @@ function AdminReadingDbManagerInner({ activeCategory, focusedTestId }: Props) {
               </button>
             </div>
             <TestMetaForm
-              key={`${full.test.id}-${full.test.title}-${full.test.slug ?? ""}-${full.test.is_published}-${full.test.mock_category}`}
+              key={`${full.test.id}-${full.test.title}-${full.test.slug ?? ""}-${full.test.is_published}-${full.test.mock_category}-${full.test.explanation_pdf_url}`}
               test={full.test}
               existingSlugs={existingSlugs}
               saving={savingMeta}
@@ -875,6 +878,7 @@ function TestMetaForm({
       slug: string | null;
       is_published: boolean;
       mock_category: MockTestCategory;
+      explanation_pdf_url: string;
     }>
   ) => void;
 }) {
@@ -882,7 +886,33 @@ function TestMetaForm({
   const [slug, setSlug] = useState(test.slug || "");
   const [published, setPublished] = useState(test.is_published);
   const [category, setCategory] = useState<MockTestCategory>(test.mock_category);
+  const [explanationPdfUrl, setExplanationPdfUrl] = useState(test.explanation_pdf_url || "");
+  const [pdfUploadStatus, setPdfUploadStatus] = useState("");
+  const [uploadingPdf, setUploadingPdf] = useState(false);
   const slugManual = useRef(Boolean(test.slug?.trim()));
+
+  const onExplanationPdfUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploadingPdf(true);
+    setPdfUploadStatus("Uploading PDF…");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/upload-reading-pdf", { method: "POST", body: formData });
+      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+      if (!res.ok || !data.ok || !data.url) {
+        throw new Error(data.error || "Upload failed.");
+      }
+      setExplanationPdfUrl(data.url);
+      setPdfUploadStatus("PDF uploaded. Click Save test settings to apply.");
+    } catch (err) {
+      setPdfUploadStatus(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setUploadingPdf(false);
+      event.target.value = "";
+    }
+  };
 
   return (
     <div className="mt-3 grid items-start gap-3 md:grid-cols-3">
@@ -938,6 +968,51 @@ function TestMetaForm({
           </select>
         </label>
       ) : null}
+      <div className="md:col-span-3 rounded-xl border border-[#d8e2f5] bg-[#fbfcff] p-3">
+        <p className="text-sm font-semibold text-[#1f2d57]">Full explanation PDF (mock test download)</p>
+        <p className="mt-1 text-xs text-[#6e7b9a]">
+          Students see a download button on the mock test page when this PDF is saved. Upload answers / explanations
+          here (PDF only, max 100MB).
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="cursor-pointer rounded-full border border-[#d8e2f5] bg-white px-4 py-2 text-sm font-medium text-[#1f2d57] hover:bg-[#f0f4ff]">
+            {uploadingPdf ? "Uploading…" : "Upload PDF"}
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="sr-only"
+              disabled={uploadingPdf || saving}
+              onChange={(e) => void onExplanationPdfUpload(e)}
+            />
+          </label>
+          {explanationPdfUrl ? (
+            <>
+              <a
+                href={explanationPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-[#1f2d57] underline"
+              >
+                Preview PDF
+              </a>
+              <button
+                type="button"
+                className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs text-rose-700"
+                disabled={saving || uploadingPdf}
+                onClick={() => {
+                  setExplanationPdfUrl("");
+                  setPdfUploadStatus("PDF removed. Save test settings to clear on the website.");
+                }}
+              >
+                Remove PDF
+              </button>
+            </>
+          ) : (
+            <span className="text-xs text-[#6e7b9a]">No PDF linked yet</span>
+          )}
+        </div>
+        {pdfUploadStatus ? <p className="mt-2 text-xs text-[#5b6877]">{pdfUploadStatus}</p> : null}
+      </div>
       <button
         type="button"
         className="md:col-span-3 cursor-pointer rounded-full bg-[#1f2d57] px-4 py-2 text-sm font-semibold !text-white disabled:cursor-not-allowed disabled:opacity-60"
@@ -947,6 +1022,7 @@ function TestMetaForm({
             title: title.trim(),
             slug: slug.trim() || uniqueSlugFromTitle(title.trim(), existingSlugs, test.slug) || null,
             is_published: published,
+            explanation_pdf_url: explanationPdfUrl.trim(),
             ...(MOCK_TEST_CATEGORIES_LIVE.length > 1 ? { mock_category: category } : {}),
           });
         }}
@@ -1307,14 +1383,14 @@ function PassageEditorCard({
               </select>
             </label>
             {newQuestionType !== "filling_the_gaps" ? (
-              <label className="mt-2 block text-xs text-[#6e7b9a]">
+              <div className="mt-2 block text-xs text-[#6e7b9a]">
                 Question text
-                <textarea
-                  className="mt-1 min-h-[84px] w-full rounded-lg border border-[#d8e2f5] px-2 py-1.5 text-sm"
+                <RichTextQuestionEditor
                   value={newQuestionText}
-                  onChange={(e) => setNewQuestionText(e.target.value)}
+                  onChange={setNewQuestionText}
+                  minHeight="84px"
                 />
-              </label>
+              </div>
             ) : (
               <div className="mt-3 space-y-3">
                 {gapCreateBlocks.map((block, blockIdx) => (
@@ -1338,19 +1414,18 @@ function PassageEditorCard({
                         Remove question
                       </button>
                     </div>
-                    <label className="block text-xs text-[#6e7b9a]">
+                    <div className="block text-xs text-[#6e7b9a]">
                       Question text
-                      <textarea
-                        className="mt-1 min-h-[72px] w-full rounded-lg border border-[#d8e2f5] bg-white px-2 py-1.5 text-sm"
+                      <RichTextQuestionEditor
                         value={block.questionText}
-                        onChange={(e) => {
-                          const v = e.target.value;
+                        onChange={(v) => {
                           setGapCreateBlocks((blocks) =>
                             blocks.map((b) => (b.localId === block.localId ? { ...b, questionText: v } : b))
                           );
                         }}
+                        minHeight="72px"
                       />
-                    </label>
+                    </div>
                     <div className="mt-3 rounded-lg border border-[#d8e2f5] bg-white p-2">
                       <div className="mb-2 flex items-center justify-between">
                         <p className="text-[11px] font-semibold text-[#334164]">Blanks for this question</p>
@@ -1590,7 +1665,7 @@ function QuestionListRow({
   onDelete: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const preview = question.question_text.trim() || "(No text yet)";
+  const preview = questionTextPlainPreview(question.question_text) || "(No text yet)";
   const truncated = preview.length > 120 ? `${preview.slice(0, 120)}…` : preview;
 
   return (
@@ -1824,14 +1899,14 @@ function QuestionEditorForm({
           </select>
         </label>
       </div>
-      <label className="mt-2 block text-xs text-[#6e7b9a]">
+      <div className="mt-2 block text-xs text-[#6e7b9a]">
         Question text
-        <textarea
-          className="mt-1 min-h-[72px] w-full rounded-lg border border-[#d8e2f5] px-2 py-1.5 text-sm"
+        <RichTextQuestionEditor
           value={draft.question_text}
-          onChange={(e) => setDraft((d) => ({ ...d, question_text: e.target.value }))}
+          onChange={(html) => setDraft((d) => ({ ...d, question_text: html }))}
+          minHeight="96px"
         />
-      </label>
+      </div>
       {draft.question_type === "mcq" ? (
         <div className="mt-2 rounded-lg border border-[#d8e2f5] bg-white p-3">
           <div className="mb-2 flex items-center justify-between">

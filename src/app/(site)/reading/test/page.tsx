@@ -2,10 +2,9 @@ import ReadingTestPageClient from "@/components/reading-test-page-client";
 import { canonicalMetadata } from "@/lib/canonical-metadata";
 import { getSiteContent } from "@/lib/content-repository";
 import { pageMetadata } from "@/lib/seo-text";
-import { isStudentSessionActive } from "@/lib/student-session-server";
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -25,7 +24,6 @@ type ReadingTestPageProps = {
 
 export default async function ReadingTestPage({ searchParams }: ReadingTestPageProps) {
   const content = await getSiteContent();
-  const studentLoggedIn = await isStudentSessionActive();
   if (searchParams) await searchParams;
-  return <ReadingTestPageClient content={content} studentLoggedIn={studentLoggedIn} />;
+  return <ReadingTestPageClient content={content} />;
 }

@@ -23,6 +23,8 @@ export type ReadingTestSummary = {
   slug: string | null;
   is_published: boolean;
   mock_category: MockTestCategory;
+  /** Public URL path to full-answer explanation PDF (e.g. /reading-tests/…pdf). */
+  explanation_pdf_url: string;
 };
 
 export type ReadingPassagePublic = {
@@ -52,7 +54,7 @@ export type ReadingQuestionAdmin = ReadingQuestionPublic & {
 };
 
 export type ReadingSessionPayload = {
-  test: { id: string; title: string; slug: string | null };
+  test: { id: string; title: string; slug: string | null; explanation_pdf_url: string };
   passages: ReadingPassagePublic[];
   questions: ReadingQuestionPublic[];
 };

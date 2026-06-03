@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import SiteHeader from "@/components/site-header";
+import { clearStudentSessionCache, useStudentLoggedIn } from "@/hooks/use-student-session";
 import {
   MOCK_TEST_CATEGORIES_LIVE,
   MOCK_TEST_CATEGORY_LABELS,
@@ -30,15 +31,14 @@ const MOCK_HERO = {
 };
 
 type Props = {
-  studentLoggedIn?: boolean;
   /** List + attempt URLs base, e.g. `/mock-tests` or `/reading/practice`. */
   listBasePath?: string;
 };
 
 export default function ReadingPracticeCatalogClient({
-  studentLoggedIn = false,
   listBasePath = DEFAULT_LIST_BASE,
 }: Props) {
+  const studentLoggedIn = useStudentLoggedIn();
   const [isDark, setIsDark] = useState(false);
   const [tests, setTests] = useState<ReadingTestSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +126,7 @@ export default function ReadingPracticeCatalogClient({
   };
 
   const onStudentLogout = async () => {
+    clearStudentSessionCache();
     await fetch("/api/student/logout", { method: "POST" });
     window.location.href = "/";
   };

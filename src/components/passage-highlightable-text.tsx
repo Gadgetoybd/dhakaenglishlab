@@ -188,16 +188,40 @@ export function PassageHighlightableText({ passageId, text, enabled = true, clas
     window.getSelection()?.removeAllRanges();
   };
 
-  const onDoubleClick = () => {
+  const onPointerUp = useCallback(() => {
     if (!enabled) return;
     window.setTimeout(() => showToolbarForSelection(), 0);
-  };
+  }, [enabled, showToolbarForSelection]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let raf = 0;
+    const onSelectionChange = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const el = containerRef.current;
+        const sel = window.getSelection();
+        if (!el || !sel || sel.isCollapsed || sel.rangeCount === 0) return;
+        const anchor = sel.anchorNode;
+        const focus = sel.focusNode;
+        if (!anchor || !focus) return;
+        if (!el.contains(anchor) || !el.contains(focus)) return;
+        showToolbarForSelection();
+      });
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("selectionchange", onSelectionChange);
+    };
+  }, [enabled, showToolbarForSelection]);
 
   useEffect(() => {
     if (!enabled) return;
     const onDocMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if ((target as Element).closest?.("[data-passage-annotate-ui]")) return;
+      if (containerRef.current?.contains(target)) return;
       setToolbar(null);
       setNoteEditor(null);
     };
@@ -214,7 +238,17 @@ export function PassageHighlightableText({ passageId, text, enabled = true, clas
       <div
         ref={containerRef}
         className={`mock-passage-highlight-root whitespace-pre-wrap select-text ${className ?? ""}`}
-        onDoubleClick={onDoubleClick}
+        onMouseDown={() => {
+          if (!enabled) return;
+          window.setTimeout(() => {
+            const sel = window.getSelection();
+            if (!sel?.isCollapsed) return;
+            setToolbar(null);
+            setNoteEditor(null);
+          }, 0);
+        }}
+        onMouseUp={onPointerUp}
+        onTouchEnd={onPointerUp}
       >
         {segments.map((seg) => {
           const hasNote = Boolean(seg.note);

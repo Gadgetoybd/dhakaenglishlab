@@ -64,6 +64,13 @@ function normalizeSiteContent(raw: SiteContent): SiteContent {
   delete clone.mockTests;
   clone.analytics = normalizeAnalyticsSettings(raw.analytics);
   clone.admission = normalizeAdmission(raw.admission);
+  clone.hero = {
+    ...DEFAULT_CONTENT.hero,
+    ...(raw.hero ?? {}),
+    focusTitle: DEFAULT_CONTENT.hero.focusTitle,
+    focusItems: DEFAULT_CONTENT.hero.focusItems,
+    focusLink: DEFAULT_CONTENT.hero.focusLink,
+  };
   return clone;
 }
 

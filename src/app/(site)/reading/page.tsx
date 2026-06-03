@@ -2,10 +2,9 @@ import ReadingPageClient from "@/components/reading-page-client";
 import { canonicalMetadata } from "@/lib/canonical-metadata";
 import { getSiteContent } from "@/lib/content-repository";
 import { pageMetadata } from "@/lib/seo-text";
-import { isStudentSessionActive } from "@/lib/student-session-server";
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -19,6 +18,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ReadingPage() {
   const content = await getSiteContent();
-  const studentLoggedIn = await isStudentSessionActive();
-  return <ReadingPageClient content={content} studentLoggedIn={studentLoggedIn} />;
+  return <ReadingPageClient content={content} />;
 }

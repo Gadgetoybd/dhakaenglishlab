@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import SiteHeader from "@/components/site-header";
+import { clearStudentSessionCache, useStudentLoggedIn } from "@/hooks/use-student-session";
 import { getHeaderLinks } from "@/lib/site-navigation";
 import type { SiteContent } from "@/lib/types";
 
 type Props = {
   content: SiteContent;
-  studentLoggedIn?: boolean;
 };
-export default function ReadingTestPageClient({ content, studentLoggedIn = false }: Props) {
+export default function ReadingTestPageClient({ content }: Props) {
+  const studentLoggedIn = useStudentLoggedIn();
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("del-theme") === "dark";
@@ -49,6 +50,7 @@ export default function ReadingTestPageClient({ content, studentLoggedIn = false
   };
 
   const onStudentLogout = async () => {
+    clearStudentSessionCache();
     await fetch("/api/student/logout", { method: "POST" });
     window.location.href = "/";
   };

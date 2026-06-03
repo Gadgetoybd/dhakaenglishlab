@@ -11,6 +11,7 @@ import {
   parseGapAnswers,
   parseMatchingAnswer,
 } from "@/lib/reading-question-ui";
+import { questionTextToDisplayHtml } from "@/lib/question-text-html";
 
 export type MockTestExportBranding = {
   siteName: string;
@@ -203,7 +204,7 @@ function renderQuestionExport(q: ReadingQuestionPublic, answer: string, review?:
   return `
     <article class="question">
       <h4>Question ${q.question_no}</h4>
-      <p class="q-text">${escapeHtml(q.question_text)}</p>
+      <div class="q-text">${questionTextToDisplayHtml(q.question_text)}</div>
       ${body}
       ${reviewBlock}
     </article>`;
